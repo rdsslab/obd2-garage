@@ -250,7 +250,7 @@ const DICT = {
     'cfg.calNoSpeed': ['sin velocidad (calculada {n} km/h)', 'no speed (calculated {n} km/h)'],
     'cfg.calNeed': ['faltan puntos válidos (precisión ≤ 20 m y ≥ 5 km/h)', 'need valid points (accuracy ≤ 20 m and ≥ 5 km/h)'],
     'cfg.sensors': ['Sensores visibles y escalas', 'Visible sensors and ranges'],
-    'cfg.sensorsHint': ['Elige qué sensores aparecen en Tiempo real y Gráficas y ajusta la escala y las zonas de color a tu vehículo. Velocidad por defecto: 0–150 km/h. Los umbrales de Alertas también Influyen en el color.', 'Choose which sensors appear in Live data and Charts and adjust the scale and colour zones for your vehicle. Default speed: 0–150 km/h. Alert thresholds also affect the colour.'],
+    'cfg.sensorsHint': ['Elige qué sensores aparecen en Tiempo real y Gráficas y ajusta la escala y las zonas de color a tu vehículo. Velocidad por defecto: 0–150 km/h. Los umbrales de Alertas también influyen en el color.', 'Choose which sensors appear in Live data and Charts and adjust the scale and colour zones for your vehicle. Default speed: 0–150 km/h. Alert thresholds also affect the colour.'],
     'cfg.sensorsReset': ['Restaurar sensores', 'Restore sensors'],
     'cfg.visible': ['Visible', 'Visible'],
     'cfg.min': ['Mín', 'Min'],

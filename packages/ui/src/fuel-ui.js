@@ -226,8 +226,9 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         const current = currentKm();
         const sourceKey = {
             fuel: 'profile.sourceFuel', manual: 'profile.sourceManual',
-            initial: 'profile.sourceInitial', none: 'profile.sourceNone',
-        }[current.source];
+            initial: 'profile.sourceInitial', maintenance: 'profile.sourceMaintenance',
+            none: 'profile.sourceNone',
+        }[current.source] || 'profile.sourceInitial';
         $('latestKm').innerHTML = `<span class="big">${esc(fmtNum(current.km, 0))}<small>km</small></span>
             <span class="when">${esc(t(sourceKey))}${current.t ? ` · ${esc(when(current.entry))}` : ''}</span>`;
         setText('latestKmSource', t(sourceKey));
