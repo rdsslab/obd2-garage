@@ -13,6 +13,7 @@ import { startAlerts } from './alerts-ui.js';
 import { startCalibration } from './calibration-ui.js';
 import { startTrips } from './trip-ui.js';
 import { startCharts } from './charts-ui.js';
+import { startFuelUI } from './fuel-ui.js';
 import { sortFields, sensorZone } from './sensor-meta.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,7 @@ export function startApp(client) {
     let busy = false;
     let display = loadDisplayConfig();
     let lastSample = null;
+    let fuel = null;              // fuel/odometer panels, updated on every live sample
     const stats = new Map();      // field name -> {min, max}
 
     // ── Helpers ───────────────────────────────────────────────
@@ -262,10 +264,12 @@ export function startApp(client) {
         $('liveRaw').textContent = sample.raw || '';
         if (state.live) state.live.hz = sample.hz;
         $('liveInfo').textContent = state.live?.running ? t('live.readings', { src: state.live.source, hz: fmt(sample.hz) }) : '';
+        fuel?.onLive(sample);
     }
 
     // ── DTCs ──────────────────────────────────────────────────
     function renderDtcs(result) {
+        fuel?.recordDtcs(result);
         const list = $('dtcList');
         $('dtcInfo').textContent = result ? t('dtc.readAt', { t: timeStr(result.t), src: result.source ? ` · ${result.source}` : '' }) : '';
         const reportUrl = client.reportUrl?.();
@@ -334,6 +338,7 @@ export function startApp(client) {
 
     // ── ECU info ──────────────────────────────────────────────
     function renderEcu(info) {
+        fuel?.recordEcu(info);
         $('ecuInfo').textContent = info ? t('ecu.readAt', { t: timeStr(info.t) }) : '';
         if (!info) { $('ecuList').innerHTML = `<dt>—</dt><dd>${esc(t('ecu.prompt'))}</dd>`; return; }
         const rows = info.entries.map(e => `<dt>${esc(e.name)}${e.id ? ` <small>[1A${esc(e.id)}]</small>` : ''}</dt>
@@ -378,7 +383,19 @@ export function startApp(client) {
 
     const alerts = startAlerts(client, { toast, onLog: addLog });
     const gps = startGpsSpeed();
-    const trips = startTrips(client, { toast, onLog: addLog, getState: () => state, alerts });
+    const trips = startTrips(client, {
+        toast, onLog: addLog, getState: () => state, alerts,
+        getVehicle: () => fuel?.currentVehicle || null,
+        onTripStart: (id) => fuel?.recordTrip(id),
+    });
+    fuel = startFuelUI({
+        toast, onLog: addLog, getLiveSample: () => lastSample, client,
+        getTrips: () => trips,
+        pushAlert: (ev) => alerts.push(ev),
+        // Si cambias de vehículo con una grabación en curso, se guarda la
+        // anterior y se abre otra etiquetada con el vehículo nuevo.
+        onVehicleChange: () => { if (trips?.backend?.status?.recording) trips.restart(); },
+    });
     const sensorSettings = startSensorSettings({
         onChange: (cfg) => { display = cfg; rebuildLive(); },
     });

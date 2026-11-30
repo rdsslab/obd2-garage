@@ -126,6 +126,10 @@ Al arrancar muestra las direcciones para abrir desde otros dispositivos (por eje
   - **Modo tablero:** pocos valores en grande, pensado para el radio del auto. Se abre directo con `http://<ip>:3000/?tablero#live`.
   - **Gráficas:** pestaña con un plano cartesiano por sensor numérico, en el mismo orden; **botón Iniciar/Detener propio**, ventana de 30/60/120 s, ejes con la escala configurada del sensor y traza coloreada por zona. «Iniciar» dibuja los datos en vivo; «Cargar CSV» (de una grabación o del CLI) y la lista de **grabaciones guardadas** dibujan el histórico con sus fechas reales. «Tiempo real» o «Limpiar» vuelven a las muestras en vivo, y al iniciar el tiempo real desde otro panel también se sale del histórico.
   - **Grabar CSV:** guarda las muestras en el dispositivo que lo pide, incluida la columna de bytes crudos.
+- **Perfil:** pestaña propia para crear, editar y borrar el vehículo. Al abrir la app, el formulario muestra el vehículo activo listo para editar; «Nuevo vehículo» lo vacía para dar de alta otro. Obligatorios: alias, tipo de combustible (gasolina tipo 1/2/3), capacidad del tanque y kilometraje inicial (fijo tras crear el perfil). El resto de campos son opcionales. Muestra el **kilometraje actual**: el más reciente entre la última tanqueada y los ajustes manuales, o el inicial si no hay registros. Aquí se ajusta el kilometraje a mano, con fecha y hora (por defecto la local, editable), notas, historial, edición y borrado.
+  - **Descargar datos del vehículo:** tarjeta con «Descargar JSON» (todos los datos sin procesar) e «Informe HTML» (legible e imprimible). Incluye el perfil, el kilometraje, los tanqueos, el historial de códigos de error, la identificación ECU y las grabaciones de sensores de ese vehículo, tanto las del dispositivo como las del servidor. Cada lectura de DTCs y cada grabación se etiqueta con el vehículo activo; si cambias de vehículo con una grabación en curso, se guarda la anterior y se inicia otra.
+- **Combustible:** pestaña pensada para registrarse desde el teléfono (PWA): formulario corto con «Usar actual» para el kilometraje, total pagado, galones, tipo de combustible y nivel posterior al tanqueo; el precio por galón se calcula solo. Incluye moneda configurable, historial de tanqueos con edición/borrado y métricas **km/gal** y **moneda/km**. El nivel posterior corrige los llenados parciales. Los datos se guardan solo en este dispositivo.
+  - **Gauge y gráfica:** «Tiempo real» muestra un gauge de km/gal estimado con velocidad, acelerador y estado del motor; «Gráficas» añade el gauge promedio y la gráfica histórica por tramo entre tanqueos. Es una estimación, no un sensor de flujo, y no calcula combustible restante.
 - **Códigos:** DTCs con su estado (presente/memorizado, MIL) y la explicación, causas y soluciones de la base de datos. Botón para abrir el reporte HTML.
   - **Borrar códigos:** solo aparece si el servidor se inició con `--pin` (o la variable `OBD_PIN`). Pide confirmación y el PIN en cada borrado, se niega si el motor está en marcha y vuelve a leer los códigos después. Tras 5 PIN incorrectos se bloquea 60 s.
 - **ECU:** identificación del servicio `1A`.
@@ -133,7 +137,7 @@ Al arrancar muestra las direcciones para abrir desde otros dispositivos (por eje
 
 **Escrituras en la ECU:** la única es «Borrar códigos» (servicio `14 FF 00` / OBD2 `04`), y solo con PIN. No hay funciones para reiniciar la ECU ni activar actuadores. Si se cae la conexión con la ECU durante el tiempo real, recupera la sesión sola (≈6 s de silencio en la línea K, igual que la consola). `Ctrl+C` cierra la sesión con la ECU (`82`) antes de salir.
 
-La pestaña inicial se puede elegir en la URL: `#conn`, `#live`, `#charts`, `#dtc`, `#ecu`, `#rec`, `#cfg`, `#log`.
+La pestaña inicial se puede elegir en la URL: `#conn`, `#live`, `#charts`, `#profile`, `#fuel`, `#dtc`, `#ecu`, `#rec`, `#cfg`, `#log`.
 
 ---
 

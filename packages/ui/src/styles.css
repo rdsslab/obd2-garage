@@ -74,9 +74,11 @@ button, select, input { font: inherit; color: inherit; }
 .tabs {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; display: flex;
   background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom);
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
+.tabs::-webkit-scrollbar { display: none; }
 .tabs button {
-  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px;
+  flex: 0 0 auto; min-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px;
   background: none; border: 0; color: var(--muted); font-size: .72rem; cursor: pointer;
 }
 .tabs button[aria-selected="true"] { color: var(--accent); }
@@ -291,3 +293,54 @@ input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 8px; borde
 .sensor-item .params input { min-width: 0; width: 100%; }
 .sensor-item.off .params { opacity: .5; }
 @media (max-width: 520px) { .toolbar.wrap { flex-wrap: wrap; } }
+
+/* Odómetro y combustible: registros locales por vehículo */
+.span-2 { grid-column: 1 / -1; }
+.odo-latest { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.odo-latest .big { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.odo-latest .big small { font-size: .9rem; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.odo-latest .when { font-size: .85rem; color: var(--muted); }
+.fuel-list { display: flex; flex-direction: column; gap: 8px; }
+.fuel-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+.fuel-item > .info { flex: 1; min-width: 0; }
+.fuel-item strong { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.fuel-item small { display: block; color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+.fuel-item .tag { font-size: .7rem; padding: 1px 8px; border-radius: 999px; background: var(--surface); color: var(--muted); }
+.fuel-item .tag.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.fuel-item .btn { padding: 6px 12px; min-height: 36px; }
+.fuel-item.edited { border-color: var(--accent); }
+.maint-badge { font-size: .72rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.maint-badge.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.maint-badge.soon { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.maint-badge.due { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.maint-badge.na { background: var(--surface); color: var(--muted); }
+
+/* Gauges de consumo (km/gal) */
+.fuel-live-layout, .fuel-history-layout { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.fuel-live-layout dl, .fuel-history-layout dl { flex: 1; min-width: 220px; }
+.fuel-gauge {
+  --pct: 0;
+  --gauge-color: var(--ok);
+  position: relative; flex: none; width: 132px; aspect-ratio: 1; border-radius: 50%;
+  background: conic-gradient(var(--gauge-color) calc(var(--pct) * 1%), var(--surface-2) 0);
+  display: grid; place-items: center;
+}
+.fuel-gauge::before { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: var(--surface); }
+.fuel-gauge .g-inner { position: relative; z-index: 1; text-align: center; line-height: 1.1; }
+.fuel-gauge .g-value { display: block; font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fuel-gauge .g-unit { display: block; font-size: .72rem; color: var(--muted); }
+.fuel-gauge .g-label { position: absolute; z-index: 1; bottom: 17px; font-size: .65rem; color: var(--muted); }
+.fuel-history-plot { position: relative; flex: 1; min-width: min(100%, 320px); height: 150px; }
+.fuel-history-plot canvas { width: 100%; height: 100%; display: block; }
+.fuel-history-plot .empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; font-size: .82rem; }
+@media (max-width: 480px) { .fuel-gauge { width: 112px; } .fuel-history-plot { height: 120px; } }
+
+/* Panel Combustible: formulario prioritario en el móvil */
+.fuel-form .field > .row input { flex: 1; min-width: 0; }
+.fuel-form .field > .row .btn { flex: none; min-height: 40px; padding: 8px 12px; }
+.fuel-form input[type="number"], .fuel-form select { min-height: 46px; font-size: 1rem; }
+.fuel-form .field > span { font-weight: 600; }
+.advanced { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 10px; }
+.advanced summary { cursor: pointer; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.advanced .settings-grid { margin-top: 10px; }
+.profile-latest-card .odo-latest { margin-top: 4px; }

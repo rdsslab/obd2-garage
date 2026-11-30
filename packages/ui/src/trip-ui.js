@@ -144,6 +144,8 @@ export class LocalTrips {
 
     list() { return this.store.list(); }
 
+    records(id) { return this.store.records(id); }
+
     async download(id) {
         if (id === this.id) await this.flush();
         const recs = await this.store.records(id);
@@ -160,7 +162,7 @@ export class LocalTrips {
 }
 
 // ── UI ────────────────────────────────────────────────────────
-export function startTrips(client, { toast, onLog, getState, alerts } = {}) {
+export function startTrips(client, { toast, onLog, getState, alerts, getVehicle = () => null, onTripStart = () => {} } = {}) {
     const server = !!client.capabilities?.serverTrips;
     if (!server && !IdbTripStore.supported()) {
         $('tripUnsupported').hidden = false;
@@ -224,7 +226,15 @@ export function startTrips(client, { toast, onLog, getState, alerts } = {}) {
                 if (!server) onLog?.({ level: 'info', msg: t('rec.logStop', { id: r?.id, n: r?.samples ?? 0 }), t: Date.now() });
             } else {
                 const s = getState?.() || {};
-                await backend.start({ rate: prefs.rate, gps: prefs.gps, coords: prefs.coords, meta: { perfil: s.profile || '—', adaptador: s.version || '—' } });
+                const v = getVehicle?.() || null;
+                await backend.start({
+                    rate: prefs.rate, gps: prefs.gps, coords: prefs.coords,
+                    meta: {
+                        perfil: s.profile || '—', adaptador: s.version || '—',
+                        vehiculoId: v?.id || '', vehiculo: v?.name || '—',
+                    },
+                });
+                onTripStart?.(backend.status?.id);
                 if (!server) onLog?.({ level: 'info', msg: t('rec.logStart', { id: backend.status.id }), t: Date.now() });
                 if (s.status === 'connected' && !s.live?.running) {
                     try { await client.startLive(); } catch (err) { toast?.(err.message); }
@@ -280,8 +290,19 @@ export function startTrips(client, { toast, onLog, getState, alerts } = {}) {
         } catch (err) { toast?.(err.message); }
     });
 
+    // Al cambiar de vehículo se cierra la grabación actual y se abre otra con
+    // el nuevo vehículo; así las muestras nunca quedan atribuidas al vehículo equivocado.
+    async function restart() {
+        if (!backend.status?.recording) return;
+        try {
+            await toggle();
+            await toggle();
+            onLog?.({ level: 'info', msg: t('rec.logVehicleSwitch', { name: getVehicle?.()?.name || '—' }), t: Date.now() });
+        } catch (err) { toast?.(err.message); }
+    }
+
     onLang(() => { tripWhere(); render(); refresh(); });
     render();
     refresh();
-    return { backend, refresh };
+    return { backend, refresh, restart };
 }

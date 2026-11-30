@@ -31,6 +31,12 @@
       <svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4" /></svg><span data-i18n="tab.live">Tiempo real</span></button>
     <button role="tab" data-tab="charts">
       <svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 15l4-5 3 3 5-7" /></svg><span data-i18n="tab.charts">Gráficas</span></button>
+    <button role="tab" data-tab="profile">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></svg><span data-i18n="tab.profile">Perfil</span></button>
+    <button role="tab" data-tab="maint">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.66 5.66L3 18l3 3 6.04-6.04a4 4 0 0 0 5.66-5.66l-3 3-2.7-2.7z" /></svg><span data-i18n="tab.maint">Mantenimiento</span></button>
+    <button role="tab" data-tab="fuel">
+      <svg viewBox="0 0 24 24"><path d="M5 20V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v15M4 20h12M8 8h4M17 9l2 3v5a2 2 0 0 0 4 0v-7l-3-3" /></svg><span data-i18n="tab.fuel">Combustible</span></button>
     <button role="tab" data-tab="dtc">
       <svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z" /><path d="M12 10v4M12 17.5v.5" /></svg><span data-i18n="tab.dtc">Códigos</span></button>
     <button role="tab" data-tab="ecu">
@@ -92,9 +98,236 @@
         <label class="switch"><input type="checkbox" id="dashMode"><span data-i18n="live.dash">Tablero</span></label>
         <button id="liveRec" class="btn ghost" data-i18n="live.record">Grabar</button>
       </div>
+      <div class="card fuel-live-card">
+        <div class="row between">
+          <h2 data-i18n="fuel.liveTitle">Economía en vivo (estimada)</h2>
+          <span id="fuelLiveInfo" class="muted"></span>
+        </div>
+        <div class="fuel-live-layout">
+          <div id="fuelLiveGauge"></div>
+          <dl id="fuelLiveDetails" class="kv wide"></dl>
+        </div>
+        <p class="hint" data-i18n="fuel.liveHint">Estimación a partir del histórico de tanqueos y velocidad, acelerador y estado del motor. No es un sensor de flujo.</p>
+      </div>
       <div id="liveGrid" class="grid"></div>
       <p id="liveEmpty" class="empty" data-i18n="live.empty">Conéctate e inicia el tiempo real para ver los sensores.</p>
       <details class="raw"><summary data-i18n="live.raw">Bytes crudos</summary><code id="liveRaw"></code></details>
+    </section>
+
+    <!-- Perfil: alta/edición/borrado del vehículo y ajuste manual del kilometraje -->
+    <section id="tab-profile" class="panel" role="tabpanel" hidden>
+      <div class="toolbar wrap">
+        <label class="field" style="margin:0"><span data-i18n="fuel.activeProfile">Vehículo</span>
+          <select id="profileProfile" style="width:auto"></select>
+        </label>
+        <span id="profileProfileInfo" class="muted"></span>
+      </div>
+      <div class="card profile-latest-card">
+        <div class="row between">
+          <h2 data-i18n="profile.currentTitle">Kilometraje actual</h2>
+          <span id="latestKmSource" class="muted"></span>
+        </div>
+        <div id="latestKm" class="odo-latest"></div>
+        <p class="hint" data-i18n="profile.currentHint">Se toma de la última tanqueada o de un ajuste manual.</p>
+      </div>
+      <div class="card">
+        <h2 data-i18n="profile.title">Datos del vehículo</h2>
+        <p class="hint" data-i18n="profile.initialHint"> Obligatorio: alias, tipo de combustible, capacidad del tanque y kilometraje inicial. El kilometraje inicial no se puede cambiar después.</p>
+        <form id="profileForm" class="settings-grid">
+          <label class="field"><span data-i18n="fuel.name">Nombre / alias</span>
+            <input id="pfName" type="text" maxlength="60" required></label>
+          <label class="field"><span data-i18n="fuel.fuelType">Tipo de combustible</span>
+            <select id="pfFuelType" required>
+              <option value="type1" data-i18n="fuel.type1">Gasolina tipo 1</option>
+              <option value="type2" data-i18n="fuel.type2">Gasolina tipo 2</option>
+              <option value="type3" data-i18n="fuel.type3">Gasolina tipo 3</option>
+            </select></label>
+          <label class="field"><span data-i18n="fuel.tank">Capacidad del tanque (gal)</span>
+            <input id="pfTank" type="number" min="0.1" step="0.1" inputmode="decimal" required></label>
+          <label class="field"><span data-i18n="fuel.initialKm">Kilometraje inicial (km)</span>
+            <input id="pfInitialKm" type="number" min="0" step="1" inputmode="numeric" required></label>
+          <label class="field"><span data-i18n="fuel.brand">Marca (opcional)</span>
+            <input id="pfBrand" type="text" maxlength="60"></label>
+          <label class="field"><span data-i18n="fuel.model">Modelo (opcional)</span>
+            <input id="pfModel" type="text" maxlength="60"></label>
+          <label class="field"><span data-i18n="fuel.year">Año (opcional)</span>
+            <input id="pfYear" type="text" maxlength="8"></label>
+          <label class="field"><span data-i18n="fuel.plate">Placa (opcional)</span>
+            <input id="pfPlate" type="text" maxlength="20"></label>
+          <label class="field span-2"><span data-i18n="common.notes">Notas</span>
+            <input id="pfNotes" type="text" maxlength="160"></label>
+          <div class="row actions span-2">
+            <button type="submit" id="pfSave" class="btn primary" data-i18n="fuel.saveProfile">Guardar perfil</button>
+            <button type="button" id="pfNew" class="btn ghost" data-i18n="profile.newVehicle">Nuevo vehículo</button>
+            <button type="button" id="pfDelete" class="btn ghost danger-text" hidden data-i18n="fuel.deleteProfile">Eliminar perfil</button>
+            <button type="button" id="pfCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="row between">
+          <h2 data-i18n="profile.manualTitle">Ajustar kilometraje manualmente</h2>
+          <button type="button" id="kmCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
+        </div>
+        <p class="hint" data-i18n="profile.hint">Fecha y hora por defecto locales, editables. El valor manual se usa si es más reciente que la última tanqueada.</p>
+        <form id="kmForm" class="settings-grid">
+          <label class="field"><span data-i18n="common.date">Fecha</span>
+            <input id="kmDate" type="date" required></label>
+          <label class="field"><span data-i18n="common.time">Hora</span>
+            <input id="kmTime" type="time" required></label>
+          <label class="field"><span data-i18n="common.km">Kilometraje (km)</span>
+            <input id="kmValue" type="number" min="0" step="1" inputmode="numeric" required></label>
+          <label class="field span-2"><span data-i18n="common.notes">Notas</span>
+            <input id="kmNotes" type="text" maxlength="160"></label>
+          <div class="row actions span-2">
+            <button type="submit" id="kmSave" class="btn primary" data-i18n="common.save">Guardar</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="row between"><h2 data-i18n="profile.manualList">Historial de ajustes manuales</h2></div>
+        <div id="kmList" class="fuel-list"></div>
+      </div>
+      <div class="card">
+        <div class="row between"><h2 data-i18n="profile.maintSummary">Mantenimientos pendientes</h2></div>
+        <div id="profileMaintSummary" class="fuel-list"></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="profile.exportTitle">Descargar datos del vehículo</h2>
+        <p class="hint" data-i18n="profile.exportHint">Incluye el perfil, el kilometraje, los tanqueos, los códigos de error, la información de la ECU y las grabaciones de sensores de este dispositivo y del servidor.</p>
+        <div class="row wrap actions">
+          <button type="button" id="exportJson" class="btn primary" data-i18n="profile.exportJson">Descargar JSON</button>
+          <button type="button" id="exportHtml" class="btn ghost" data-i18n="profile.exportHtml">Informe HTML</button>
+          <span id="exportInfo" class="muted"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Combustible: registro rápido, métricas e historial -->
+    <section id="tab-fuel" class="panel" role="tabpanel" hidden>
+      <div class="toolbar wrap">
+        <label class="field" style="margin:0"><span data-i18n="fuel.activeProfile">Vehículo</span>
+          <select id="fuelProfile" style="width:auto"></select>
+        </label>
+        <label class="field" style="margin:0"><span data-i18n="fuel.currency">Moneda (símbolo o código)</span>
+          <input id="fuelCurrency" type="text" maxlength="12" style="width:110px"></label>
+        <span id="fuelProfileInfo" class="muted"></span>
+        <span class="spacer"></span>
+        <button type="button" id="fuelEditProfile" class="btn ghost" data-i18n="profile.editVehicle">Editar vehículo</button>
+      </div>
+      <div class="card fuel-entry-card">
+        <div class="row between">
+          <h2 data-i18n="fuel.newTitle">Registrar tanqueo</h2>
+          <button type="button" id="fuelCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
+        </div>
+        <p class="hint" data-i18n="fuel.autoHint">Ingresa total pagado y galones; el precio por galón se calcula solo.</p>
+        <form id="fuelForm" class="settings-grid fuel-form">
+          <div class="field"><span data-i18n="common.km">Kilometraje (km)</span>
+            <div class="row">
+              <input id="fuelKm" type="number" min="0" step="1" inputmode="numeric" required>
+              <button type="button" id="fuelUseKm" class="btn ghost" data-i18n="fuel.useCurrentKm" data-i18n-title="fuel.useCurrentKm" title="Usar km actual">Usar actual</button>
+            </div>
+          </div>
+          <label class="field"><span data-i18n="fuel.totalPaid">Total pagado</span>
+            <input id="fuelTotal" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+          <label class="field"><span data-i18n="fuel.gallons">Galones</span>
+            <input id="fuelGallons" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+          <label class="field"><span data-i18n="fuel.priceGal">Precio por galón (auto)</span>
+            <input id="fuelPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label class="field"><span data-i18n="fuel.levelAfter">Nivel después de tanquear (%)</span>
+            <input id="fuelLevel" type="number" min="5" max="100" step="1" inputmode="numeric" value="100" required></label>
+          <label class="field"><span data-i18n="fuel.fuelType">Tipo de combustible</span>
+            <select id="fuelType">
+              <option value="type1" data-i18n="fuel.type1">Gasolina tipo 1</option>
+              <option value="type2" data-i18n="fuel.type2">Gasolina tipo 2</option>
+              <option value="type3" data-i18n="fuel.type3">Gasolina tipo 3</option>
+            </select></label>
+          <label class="field span-2"><span data-i18n="common.notes">Notas</span>
+            <input id="fuelNotes" type="text" maxlength="160"></label>
+          <p class="hint span-2" data-i18n="fuel.levelHint">100 % = tanque lleno. Si queda parcial, se estima el consumo con galones ÷ (nivel/100).</p>
+          <details class="advanced span-2">
+            <summary data-i18n="fuel.dateTimeTitle">Fecha y hora (por defecto la local)</summary>
+            <div class="settings-grid">
+              <label class="field"><span data-i18n="common.date">Fecha</span>
+                <input id="fuelDate" type="date" required></label>
+              <label class="field"><span data-i18n="common.time">Hora</span>
+                <input id="fuelTime" type="time" required></label>
+            </div>
+          </details>
+          <div class="row actions span-2">
+            <button type="submit" id="fuelSave" class="btn primary" data-i18n="common.save">Guardar</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <h2 data-i18n="fuel.metricsTitle">Métricas de consumo</h2>
+        <div id="fuelMetrics" class="grid"></div>
+      </div>
+      <div class="card">
+        <div class="row between"><h2 data-i18n="fuel.list">Historial de tanqueo</h2></div>
+        <div id="fuelList" class="fuel-list"></div>
+      </div>
+    </section>
+
+    <!-- Mantenimiento: servicios por vehículo, con aviso por kilometraje -->
+    <section id="tab-maint" class="panel" role="tabpanel" hidden>
+      <div class="toolbar wrap">
+        <label class="field" style="margin:0"><span data-i18n="fuel.activeProfile">Vehículo</span>
+          <select id="maintProfile" style="width:auto"></select>
+        </label>
+        <span id="maintProfileInfo" class="muted"></span>
+      </div>
+      <div class="card">
+        <div class="row between">
+          <h2 data-i18n="maint.newTitle">Registrar mantenimiento</h2>
+          <button type="button" id="maintCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
+        </div>
+        <form id="maintForm" class="settings-grid fuel-form">
+          <label class="field"><span data-i18n="common.date">Fecha</span>
+            <input id="maintDate" type="date" required></label>
+          <label class="field"><span data-i18n="common.time">Hora</span>
+            <input id="maintTime" type="time" required></label>
+          <div class="field"><span data-i18n="common.km">Kilometraje (km)</span>
+            <div class="row">
+              <input id="maintKm" type="number" min="0" step="1" inputmode="numeric" required>
+              <button type="button" id="maintUseKm" class="btn ghost" data-i18n="maint.useCurrentKm">Usar km actual</button>
+            </div>
+          </div>
+          <label class="field"><span data-i18n="maint.type">Tipo de mantenimiento</span>
+            <select id="maintType" required>
+              <option value="oil" data-i18n="maint.type.oil">Cambio de aceite de motor</option>
+              <option value="oil_filter" data-i18n="maint.type.oil_filter">Filtro de aceite</option>
+              <option value="air_filter" data-i18n="maint.type.air_filter">Filtro de aire</option>
+              <option value="fuel_filter" data-i18n="maint.type.fuel_filter">Filtro de combustible</option>
+              <option value="spark_plugs" data-i18n="maint.type.spark_plugs">Bujías</option>
+              <option value="brakes" data-i18n="maint.type.brakes">Frenos / pastillas</option>
+              <option value="brake_fluid" data-i18n="maint.type.brake_fluid">Líquido de frenos</option>
+              <option value="coolant" data-i18n="maint.type.coolant">Refrigerante</option>
+              <option value="battery" data-i18n="maint.type.battery">Batería</option>
+              <option value="tires" data-i18n="maint.type.tires">Neumáticos</option>
+              <option value="transmission" data-i18n="maint.type.transmission">Transmisión / aceite</option>
+              <option value="timing_belt" data-i18n="maint.type.timing_belt">Correa/cadena de distribución</option>
+              <option value="inspection" data-i18n="maint.type.inspection">Inspección general</option>
+              <option value="other" data-i18n="maint.type.other">Otros</option>
+            </select></label>
+          <label class="field"><span data-i18n="maint.interval">Duración (km)</span>
+            <input id="maintInterval" type="number" min="1" step="1" inputmode="numeric" placeholder="5000">
+            <small class="muted" data-i18n="maint.intervalHint">Cada cuántos kilómetros se debe repetir. Déjalo vacío si no aplica.</small>
+          </label>
+          <label class="field"><span data-i18n="maint.alert">Avisar</span>
+            <label class="switch"><input type="checkbox" id="maintAlert"><span data-i18n="maint.alertLabel">Avisarme cuando llegue el kilometraje</span></label>
+          </label>
+          <label class="field span-2"><span data-i18n="common.notes">Notas</span>
+            <textarea id="maintNotes" rows="2" maxlength="240" style="width:100%"></textarea></label>
+          <div class="row actions span-2">
+            <button type="submit" id="maintSave" class="btn primary" data-i18n="common.save">Guardar</button>
+          </div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="row between"><h2 data-i18n="maint.list">Historial de mantenimiento</h2></div>
+        <div id="maintList" class="fuel-list"></div>
+      </div>
     </section>
 
     <!-- Gráficas: mismo orden de sensores, plano cartesiano en tiempo real e histórico -->
@@ -119,6 +352,20 @@
       <div id="chartGrid" class="chart-grid"></div>
       <p id="chartEmpty" class="empty" data-i18n="charts.empty">Conéctate e inicia el tiempo real para ver la evolución de los sensores.</p>
       <p class="hint" data-i18n="charts.hint">Cada gráfica comparte el orden del panel de tiempo real. El color de la traza indica la zona: azul (frío), verde (normal), ámbar (cerca del máximo) y rojo (peligro).</p>
+      <div class="card fuel-history-card">
+        <div class="row between">
+          <h2 data-i18n="fuel.historyTitle">Historial de consumo</h2>
+          <span id="fuelHistoryInfo" class="muted"></span>
+        </div>
+        <div class="fuel-history-layout">
+          <div id="fuelHistoryGauge"></div>
+          <div class="fuel-history-plot">
+            <canvas id="fuelHistoryChart"></canvas>
+            <span id="fuelHistoryEmpty" class="empty" data-i18n="fuel.historyEmpty">Sin segmentos válidos entre tanqueos.</span>
+          </div>
+        </div>
+        <dl id="fuelHistoryDetails" class="kv wide"></dl>
+      </div>
     </section>
 
     <!-- Códigos -->

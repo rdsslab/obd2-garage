@@ -191,9 +191,24 @@ export function startAlerts(client, { toast, onLog } = {}) {
     onLang(() => { engine.setLang(getLang()); renderAlertList(); updateNotifyBtn(); });
     renderAlertList();
 
+    function push(ev) {
+        show(ev);
+        sound.alert(ev.id, ev.severity || 'warning');
+        if ((ev.severity || 'warning') !== 'info' && sound.unlocked) {
+            navigator.vibrate?.(ev.severity === 'critical' ? [300, 150, 300, 150, 300] : [250, 150, 250]);
+        }
+        systemNotify(ev);
+        onLog?.({
+            level: ev.severity === 'critical' ? 'warn' : 'info',
+            msg: t('log.alert', { sev: sevText(ev.severity || 'warning'), t: ev.title, m: ev.message }),
+            t: Date.now(),
+        });
+    }
+
     return {
         engine,
         sound,
+        push,
         setCalibrating(fn) { awakeReasons.set('cal', fn); updateWakeLock(); },
         setAwake(key, fn) { awakeReasons.set(key, fn); updateWakeLock(); },
     };
