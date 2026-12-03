@@ -1,6 +1,6 @@
 # Arquitectura del producto OBD2 Garage
 
-Estado: **Fase 1 completada (catálogos, unidades, gastos y mantenimiento recurrente); importación JSON pendiente**.
+Estado: **Fase 2 completada (retención, bloques, anomalías e importación JSON); Fase 3 en curso (primer corte del servidor del taller publicado en `apps/shop-server`)**.
 Este documento es la fuente de verdad para el esquema de datos, el contrato de
 sincronización, la retención y el catálogo de endpoints del servidor. Cualquier
 cambio de alcance se anota aquí antes de implementarlo.
@@ -180,6 +180,12 @@ audit_event (
 
 `user_id` referencia `ofapi_user.iduser`. La autenticación la sigue haciendo
 OpenFusionAPI; `membership` añade el rol de negocio.
+
+En el primer corte autoalojado (`apps/shop-server`) no hay OpenFusionAPI, así
+que existe una tabla `app_user (id, email, password_hash, name)` con scrypt y
+JWT HS256 propios. Al portar a OpenFusionAPI la tabla se conserva como caché
+de perfiles y el login pasa a delegar; los `id` de usuario son UUID v7 y no
+cambian.
 
 ### 4.2 Vehículos y emparejamiento
 
@@ -640,6 +646,23 @@ Base: `https://<host>/api/obd2-garage/<recurso>/<acción>/<entorno>`.
 Entornos: `dev`, `qa`, `prd`. Acceso por defecto: **Bearer (2)**. Todas las
 respuestas son JSON; los errores usan `{ error, code, trace_id }`.
 
+Implementación actual (`apps/shop-server`, primer corte de Fase 3):
+
+- Las tablas se exponen en estilo REST (`GET/POST /vehicles`,
+  `PATCH/DELETE /vehicles/:id`, …); las listas aceptan `limit`, `offset`,
+  `q` y `count=1`. El sufijo de entorno es **opcional** en todas las rutas
+  (`/vehicles/prd` ≡ `/vehicles`) para desplegar detrás de OpenFusionAPI sin
+  tocar los clientes.
+- `DELETE /vehicles/:id` y `DELETE /locations/:id` son **archivado**: dejan
+  `status='archived'` (vehículos) o `deleted_at` (ubicaciones) sin tocar el
+  historial; el borrado físico es la purga de Fase 5.
+- `DELETE /members/:id` revoca el acceso eliminando la membresía (hard delete)
+  y lo deja auditado; evita chocar con el índice único `(org_id, user_id)`
+  cuando se vuelve a invitar. Los tombstones de sincronización se registran a
+  nivel de `change_log` en la siguiente entrega.
+- El único `/health` público devuelve versión de esquema y hora; todo lo demás
+  exige token.
+
 ### 8.1 Autenticación y sesión
 
 | Método | Ruta | Acceso | Propósito |
@@ -975,12 +998,21 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 
 ### Fase 3 — Servidor y PWA de taller
 
-- App `obd2-garage` en OpenFusionAPI, esquema y migraciones.
-- Auth, organizaciones, ubicaciones, membresías y auditoría.
-- Vehículos, clientes, catálogos, libro y mantenimiento.
-- Sincronización push/pull, tombstones e idempotencia.
-- PWA de taller offline con IndexedDB y outbox.
-- Emparejamiento por código/QR.
+- [x] Primer corte del servidor: `apps/shop-server` con esquema v1
+  (organización, ubicaciones, membresías, clientes, vehículos, auditoría),
+  migraciones versionadas y SQLite vía `node:sqlite` (sin dependencias npm).
+- [x] Auth: scrypt + JWT HS256, login con límite de intentos, registro de
+  talleres (desactivable) y organización activa por `X-Org-Id` validada.
+- [x] Roles y aislamiento: matriz de capacidades en `@obd2/shop-core`, filtro
+  `org_id` en un único módulo de datos y pruebas de fuga cruzada.
+- [x] Vehículos, clientes, ubicaciones y miembros con auditoría
+  `before`/`after` en cada mutación (mismo actor, misma transacción).
+- [ ] Portar el módulo de datos a la app `obd2-garage` de OpenFusionAPI.
+- [ ] Catálogos, libro de combustible/gastos y mantenimiento (regla de costos
+  autor/admin ya definida en `canMutateCost`).
+- [ ] Sincronización push/pull, tombstones e idempotencia.
+- [ ] PWA de taller offline con IndexedDB y outbox.
+- [ ] Emparejamiento por código/QR.
 
 ### Fase 4 — Taller completo
 

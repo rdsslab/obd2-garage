@@ -56,6 +56,8 @@ Monorepo con *npm workspaces*: un núcleo independiente de la plataforma y una a
 - 📁 **packages/ui/** (`@obdii/ui`): interfaz web común, sin paso de compilación (HTML + CSS + JavaScript). Pantallas de conexión, tiempo real (con modo tablero), gráficas en vivo e históricas, códigos, ECU, grabación y registro. Módulos propios para idioma (`i18n.js`), preferencias de sensores (`display-config.js`, `sensor-settings.js`), GPS (`gps-speed.js`) y lectura de CSV (`csv-chart.js`).
 - 📁 **packages/web-serial/** (`@obdii/web-serial`): transporte Web Serial para el navegador (Chrome / Edge; adaptador USB o Bluetooth emparejado).
 - 📁 **apps/server/** (`@obdii/server`): servidor web local; se conecta al ELM327 y sirve la interfaz a todos los dispositivos de la red.
+- 📁 **apps/shop-server/** (`@obd2/shop-server`): API SaaS del taller (Fase 3): multitenante por organización, roles, auditoría y SQLite sin dependencias. Ver [docs/ARQUITECTURA_SAAS.md](docs/ARQUITECTURA_SAAS.md).
+- 📁 **packages/shop-core/** (`@obd2/shop-core`): núcleo de negocio del taller (roles, validación, UUID v7), compartido por el servidor y la futura PWA de taller.
 - 📁 **apps/pwa/** (`@obdii/pwa`): app web instalable (PWA) que se conecta directo al ELM327 con Web Serial; se publica en GitHub Pages.
 - 📁 **apps/cli/** (`@obdii/cli`): la aplicación de consola.
   - 📄 [**src/index.js**](apps/cli/src/index.js): menús interactivos, monitor en tiempo real, CSV y presentación con colores ANSI.
@@ -166,6 +168,24 @@ En Windows, el ELM327 emparejado aparece en el selector como su puerto COM (el s
 **Publicación:** el workflow [.github/workflows/pages.yml](.github/workflows/pages.yml) prueba el núcleo, compila y publica `apps/pwa/dist` en GitHub Pages en cada push a `main` que toque la PWA, la interfaz o el núcleo. La compilación no usa dependencias: copia la interfaz y el núcleo y resuelve los módulos con un *import map*.
 
 Diferencias con el servidor: la sesión es de un solo dispositivo, y «Borrar códigos» pide confirmación pero no PIN. La PWA sí puede usar el GPS (velocidad de respaldo, calibración y grabación). El service worker guarda los archivos en caché: si después de publicar no ves los cambios, haz una recarga forzada (`Ctrl+Mayús+R`) o cierra y vuelve a abrir la app.
+
+### Servidor del taller (Fase 3, primer corte)
+
+API multitenante para la futura PWA de taller: organizaciones con varias
+ubicaciones, roles (`owner`, `admin`, `technician`, `reception`, `customer`),
+auditoría de cada mutación y base SQLite local. Cero dependencias npm
+(Node ≥ 22.5 con `node:sqlite`).
+
+```bash
+DB_FILE=data/shop.sqlite3 PORT=8787 npm run shop     # arranca la API
+npm test -w @obd2/shop-server                        # pruebas de aislamiento y roles
+```
+
+Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
+`CORS_ORIGINS`, `MAX_BODY_BYTES`, `LOGIN_ATTEMPTS_PER_MINUTE`. Rutas base:
+`/api/obd2-garage/...` (con sufijo de entorno opcional, p. ej.
+`/auth/register/prd`). El contrato completo está en
+[docs/ARQUITECTURA_SAAS.md](docs/ARQUITECTURA_SAAS.md) §8.
 
 ---
 

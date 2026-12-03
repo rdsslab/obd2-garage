@@ -12,6 +12,7 @@
     "start": "node index.js",
     "cli": "npm start -w @obdii/cli",
     "server": "npm start -w @obdii/server --",
+    "shop": "node apps/shop-server/src/index.js",
     "test": "npm test --workspaces --if-present",
     "pwa": "npm start -w @obdii/pwa",
     "pwa:build": "npm run build -w @obdii/pwa",

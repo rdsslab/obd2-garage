@@ -1,0 +1,19 @@
+{
+  "name": "@obd2/shop-server",
+  "version": "0.1.0",
+  "description": "OBD2 Garage workshop SaaS API: multitenant, SQLite for dev/self-hosting (PostgreSQL in production). Zero npm dependencies",
+  "type": "module",
+  "private": true,
+  "main": "src/index.js",
+  "license": "ISC",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "@obd2/shop-core": "0.1.0"
+  }
+}
