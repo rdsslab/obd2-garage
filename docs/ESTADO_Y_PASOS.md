@@ -111,8 +111,8 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 ## 4. Clonar y verificar que todo funciona (sin placa ni auto)
 
 ```bash
-git clone https://github.com/rdsslab/OBDII_cli.git
-cd OBDII_cli
+git clone https://github.com/rdsslab/obd2-garage.git
+cd obd2-garage
 npm install
 npm test                       # todas las pruebas deben pasar
 npm run pwa:build              # compila la PWA

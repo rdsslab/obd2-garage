@@ -1,6 +1,8 @@
-# OBD2 ELM327 Bluetooth Scanner 🚗🔧
+# OBD2 Garage 🚗🔧
 
-Una aplicación interactiva en línea de comandos (CLI) desarrollada en **Node.js** para realizar diagnósticos vehiculares en tiempo real utilizando un adaptador ELM327 Bluetooth. Soporta tanto el protocolo estándar **OBD2** (Mode 01-0A) como el protocolo **KWP2000** (ISO 14230-4) mediante inicializaciones específicas y perfiles de ECU optimizados.
+Registro y diagnóstico de vehículos en el navegador, con un adaptador **ELM327** (Bluetooth o USB). El producto son dos PWA que comparten el mismo núcleo: una **PWA personal** (gratuita, datos solo en el teléfono) y una **PWA para talleres** (multitenante, contra un servidor central). La **CLI** de Node.js queda como herramienta mínima de máquina, no como el producto principal.
+
+Este repositorio nace como un escáner OBD2/KWP2000 y evoluciona hacia esa visión. El motor de diagnóstico soporta tanto el protocolo estándar **OBD2** (Mode 01-0A) como el protocolo **KWP2000** (ISO 14230-4) mediante inicializaciones específicas y perfiles de ECU optimizados. El plan de producto, el esquema de datos y el contrato de sincronización están en [`docs/ARQUITECTURA_SAAS.md`](docs/ARQUITECTURA_SAAS.md).
 
 ---
 
@@ -73,8 +75,8 @@ Monorepo con *npm workspaces*: un núcleo independiente de la plataforma y una a
 
 1. Clona el repositorio o descarga los archivos en una carpeta local:
    ```bash
-   git clone <url-del-repositorio>
-   cd OBDII_cli
+   git clone https://github.com/rdsslab/obd2-garage.git
+   cd obd2-garage
    ```
 
 2. Instala las dependencias necesarias:
@@ -143,7 +145,7 @@ La pestaña inicial se puede elegir en la URL: `#conn`, `#live`, `#charts`, `#pr
 
 ## 📱 App web instalable (PWA)
 
-**Publicada en: https://rdsslab.github.io/OBDII_cli/**
+**Publicada en: https://rdsslab.github.io/obd2-garage/**
 
 La misma interfaz, pero el navegador se conecta **directo** al ELM327 con Web Serial: no hace falta la laptop ni el servidor. Funciona en **Chrome o Edge**: en escritorio, y en Android con un Chrome reciente que soporte Web Serial por Bluetooth. No funciona en Firefox, en iPhone ni dentro de otras apps.
 
