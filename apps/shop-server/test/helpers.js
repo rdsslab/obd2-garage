@@ -4,9 +4,14 @@
  */
 import http from 'node:http';
 import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { openDatabase } from '../src/db.js';
 import { createApp } from '../src/app.js';
+import { createStatic } from '../src/static.js';
 import { hashPassword } from '../src/auth.js';
+
+const DEFAULT_PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
 export const JWT_KEY = 'clave-de-pruebas-suficientemente-larga-0123456789';
 export const BASE = '/api/obd2-garage';
@@ -25,14 +30,18 @@ export const testConfig = {
     loginAttemptsPerMinute: 20,
 };
 
-export async function startApp({ config = {} } = {}) {
+export async function startApp({ config = {}, publicDir = null } = {}) {
     const merged = { ...testConfig, ...config };
     const db = openDatabase(':memory:');
     const app = createApp({
         db, config: merged, jwtKey: config.jwtKey ?? JWT_KEY,
         log: config.quietLog === false ? (level, msg, err) => console[level === 'error' ? 'error' : 'log'](msg, err ?? '') : () => {},
     });
-    const server = http.createServer((req, res) => app.handle(req, res));
+    const serveStatic = createStatic({ root: publicDir ?? DEFAULT_PUBLIC, log: () => {} });
+    const server = http.createServer((req, res) => {
+        Promise.resolve(serveStatic(req, res))
+            .then(handled => (handled ? undefined : app.handle(req, res)));
+    });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
 

@@ -177,9 +177,15 @@ auditoría de cada mutación y base SQLite local. Cero dependencias npm
 (Node ≥ 22.5 con `node:sqlite`).
 
 ```bash
-DB_FILE=data/shop.sqlite3 PORT=8787 npm run shop     # arranca la API
+DB_FILE=data/shop.sqlite3 PORT=8787 npm run shop     # arranca API + PWA de taller
 npm test -w @obd2/shop-server                        # pruebas de aislamiento y roles
 ```
+
+Abre `http://localhost:8787/`: ahí vive la **PWA de taller** (login, vehículos,
+llenados, gastos, mantenimiento, métricas). El mismo proceso sirve la API en
+`/api/obd2-garage/...` y la interfaz en la raíz; se instala como app desde el
+menú de Chrome. Por diseño **no se publica en GitHub Pages**: es una app de
+negocio que apunta al servidor que cada taller configure.
 
 Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
 `CORS_ORIGINS`, `MAX_BODY_BYTES`, `LOGIN_ATTEMPTS_PER_MINUTE`. Rutas base:

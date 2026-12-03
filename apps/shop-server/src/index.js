@@ -4,17 +4,19 @@
  *   node src/index.js                    → :memory: (demo) o DB_FILE
  *   DB_FILE=data/shop.sqlite3 PORT=8787 node src/index.js
  *
- * Variables: ver src/config.js. JWT_KEY es obligatorio en producción.
+ * Sirve dos cosas en el mismo puerto:
+ *  - la PWA de taller (carpeta `public/`, misma-origen, nunca en GitHub Pages);
+ *  - la API bajo `/api/obd2-garage/...`.
+ *
+ * Variables: ver src/config.js. JWT_KEY es obligatoria en producción.
  */
 import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadConfig, resolveJwtKey } from './config.js';
 import { openDatabase } from './db.js';
 import { createApp } from './app.js';
-
-const config = loadConfig();
-const jwtKey = resolveJwtKey(config);
-const db = openDatabase(config.dbFile);
-const app = createApp({ db, config, jwtKey });
+import { createStatic } from './static.js';
 
 const level = (levelName, message, error) => {
     const line = `[${new Date().toISOString()}] ${levelName.toUpperCase()} ${message}`;
@@ -22,19 +24,30 @@ const level = (levelName, message, error) => {
     else console.log(line);
 };
 
+const config = loadConfig();
+const jwtKey = resolveJwtKey(config);
+const db = openDatabase(config.dbFile);
+const app = createApp({ db, config, jwtKey });
+
+const publicDir = process.env.SHOP_PUBLIC_DIR
+    || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const serveStatic = createStatic({ root: publicDir, log: level });
+
 const server = http.createServer((req, res) => {
-    app.handle(req, res).catch((error) => {
-        level('error', 'fallo no controlado en el enrutador', error);
-        if (!res.headersSent) {
-            res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-        }
-        res.end(JSON.stringify({ error: 'Error interno', code: 'internal_error' }));
-    });
+    Promise.resolve(serveStatic(req, res))
+        .then((handled) => (handled ? undefined : app.handle(req, res)))
+        .catch((error) => {
+            level('error', 'fallo no controlado en el enrutador', error);
+            if (!res.headersSent) {
+                res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+            }
+            res.end(JSON.stringify({ error: 'Error interno', code: 'internal_error' }));
+        });
 });
 
 server.listen(config.port, config.host, () => {
     level('info', `OBD2 Garage taller escuchando en http://${config.host}:${config.port}`);
-    level('info', `Base: ${config.dbFile} | registro: ${config.allowRegistration ? 'abierto' : 'cerrado'} | CORS: ${config.corsOrigins.join(', ') || 'cerrado'}`);
+    level('info', `Base: ${config.dbFile} | registro: ${config.allowRegistration ? 'abierto' : 'cerrado'} | CORS: ${config.corsOrigins.join(', ') || 'cerrado'} | PWA: ${publicDir}`);
 });
 
 const shutdown = (signal) => {

@@ -1,0 +1,14 @@
+{
+  "name": "OBD2 Garage · Taller",
+  "short_name": "Garage Taller",
+  "description": "Gestión de vehículos, combustible y mantenimiento para talleres (instalación propia)",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "lang": "es",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

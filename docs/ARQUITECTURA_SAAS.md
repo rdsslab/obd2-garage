@@ -1016,8 +1016,12 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   recálculo de planes al registrar servicios, línea de tiempo y métricas.
 - [ ] Portar el módulo de datos a la app `obd2-garage` de OpenFusionAPI.
 - [ ] Sincronización push/pull, tombstones e idempotencia.
-- [ ] PWA de taller offline con IndexedDB y outbox (servida por el propio
-  `apps/shop-server`, nunca en GitHub Pages).
+- [x] Shell de la PWA de taller **servido por el propio `apps/shop-server`**
+  (decisión: nunca en GitHub Pages): login, selector de organización,
+  vehículos, ficha con línea de tiempo/métricas/combustible/gastos/
+  mantenimiento, ajustes con ubicaciones y miembros. Instalable (manifest +
+  service worker que cachea solo el shell); sin datos offline todavía.
+- [ ] PWA de taller offline con IndexedDB y outbox.
 - [ ] Emparejamiento por código/QR.
 
 ### Fase 4 — Taller completo
