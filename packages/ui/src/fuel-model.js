@@ -158,21 +158,72 @@ export function latestEffectiveKm(profile = null, fuelEntries = [], manualEntrie
     return { km: chosen.km, source: chosen.source, t: chosen.t, entry: chosen.e };
 }
 
-/** Estado de un mantenimiento según el kilometraje actual del vehículo. */
-export function maintenanceStatus(entry, currentKm) {
+/** Suma meses a una fecha conservando el día cuando existe (31 ene + 1 mes = 28/29 feb). */
+export function addMonthsTimestamp(timestamp, months) {
+    const n = Number(timestamp);
+    const m = Number(months);
+    if (!(n > 0) || !Number.isFinite(m) || m <= 0) return null;
+    const d = new Date(n);
+    const day = d.getDate();
+    d.setMonth(d.getMonth() + Math.round(m));
+    // Si el mes destino no tiene ese día, setMonth lo desborda al siguiente;
+    // el día 0 del mes siguiente lo devuelve al último día del mes correcto.
+    if (d.getDate() < day) d.setDate(0);
+    return d.getTime();
+}
+
+/**
+ * Estado de un mantenimiento por kilometraje y/o por meses.
+ *
+ * `now` se puede inyectar en las pruebas. El aviso por fecha solo aplica si la
+ * entrada tiene fecha y `intervalMonths`; el aviso por km solo si tiene
+ * `durationKm`. Si no hay ningún intervalo, el estado es `na`.
+ */
+export function maintenanceStatus(entry, currentKm, { now = Date.now() } = {}) {
     const km = toNumber(entry?.km, 0) ?? 0;
     const duration = toNumber(entry?.durationKm);
+    const intervalMonths = toNumber(entry?.intervalMonths);
     const dueKm = duration > 0 ? km + duration : null;
+    const dueAt = intervalMonths > 0 ? addMonthsTimestamp(entryTimestamp(entry), intervalMonths) : null;
     const cur = toNumber(currentKm, 0) ?? 0;
-    if (!(duration > 0) || !entry?.alertEnabled) {
-        return { state: 'na', dueKm, leftKm: null, overdueKm: null };
+
+    if (!entry?.alertEnabled || (!(duration > 0) && !(dueAt > 0))) {
+        return { state: 'na', dueKm, dueAt, leftKm: null, overdueKm: null, daysLeft: null, overdueDays: null };
     }
-    const leftKm = Math.round(dueKm - cur);
-    if (leftKm < 0) return { state: 'due', dueKm, leftKm: 0, overdueKm: Math.abs(leftKm) };
-    // "Próximo" dentro del 10 % del intervalo o 500 km, lo que sea menor.
-    const soonWindow = Math.max(500, Math.round(duration * 0.1));
-    if (leftKm <= soonWindow) return { state: 'soon', dueKm, leftKm, overdueKm: 0 };
-    return { state: 'ok', dueKm, leftKm, overdueKm: 0 };
+
+    let kmState = 'ok';
+    let leftKm = null;
+    let overdueKm = 0;
+    if (duration > 0) {
+        leftKm = Math.round(dueKm - cur);
+        // "Próximo" dentro del 10 % del intervalo o 500 km, lo que sea menor.
+        const soonWindow = Math.max(500, Math.round(duration * 0.1));
+        if (leftKm < 0) { kmState = 'due'; overdueKm = Math.abs(leftKm); leftKm = 0; }
+        else if (leftKm <= soonWindow) kmState = 'soon';
+    }
+
+    let timeState = 'ok';
+    let daysLeft = null;
+    let overdueDays = 0;
+    if (dueAt > 0) {
+        daysLeft = Math.ceil((dueAt - now) / 86400000);
+        if (daysLeft < 0) { timeState = 'due'; overdueDays = Math.abs(daysLeft); daysLeft = 0; }
+        else if (daysLeft <= 30) timeState = 'soon';
+    }
+
+    const state = kmState === 'due' || timeState === 'due' ? 'due'
+        : kmState === 'soon' || timeState === 'soon' ? 'soon'
+        : 'ok';
+    return { state, dueKm, dueAt, leftKm, overdueKm, daysLeft, overdueDays };
+}
+
+/** Costo de un mantenimiento: total manual o suma de mano de obra + repuestos. */
+export function maintenanceCost(entry) {
+    const total = toNumber(entry?.totalCost);
+    if (total != null) return total;
+    const labor = toNumber(entry?.laborCost) ?? 0;
+    const parts = toNumber(entry?.partsCost) ?? 0;
+    return labor + parts > 0 ? round(labor + parts) : null;
 }
 
 /** Métricas agregadas y del último tramo para el perfil activo. */

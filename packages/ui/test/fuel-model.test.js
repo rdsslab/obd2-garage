@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    deriveFuelFields, effectiveGallons, fuelMetrics, latestEffectiveKm, liveFuelEstimate, localDateTime, maintenanceStatus,
+    addMonthsTimestamp, deriveFuelFields, effectiveGallons, fuelMetrics, latestEffectiveKm, liveFuelEstimate, localDateTime,
+    maintenanceCost, maintenanceStatus,
 } from '../src/fuel-model.js';
 
 test('deriveFuelFields fills whichever of total, gallons or price is missing', () => {
@@ -138,4 +139,44 @@ test('maintenanceStatus reports due/soon/ok/na based on current km', () => {
     const due = maintenanceStatus({ km: 1000, durationKm: 5000, alertEnabled: true }, 6300);
     assert.equal(due.dueKm, 6000);
     assert.equal(due.overdueKm, 300);
+});
+
+test('addMonthsTimestamp clamps the day when the target month is shorter', () => {
+    const jan31 = new Date(2026, 0, 31, 12, 0, 0).getTime();
+    const feb = new Date(addMonthsTimestamp(jan31, 1));
+    assert.equal(feb.getMonth(), 1);
+    assert.equal(feb.getDate(), 28);
+
+    const leap = new Date(2028, 0, 31, 12, 0, 0).getTime();
+    assert.equal(new Date(addMonthsTimestamp(leap, 1)).getDate(), 29);
+    assert.equal(addMonthsTimestamp(0, 3), null);
+    assert.equal(addMonthsTimestamp(Date.now(), 0), null);
+});
+
+test('maintenanceStatus also warns by months, using an injectable clock', () => {
+    const entry = {
+        date: '2026-01-01', time: '08:00', km: 1000, intervalMonths: 6, alertEnabled: true,
+    };
+    const whileOpen = maintenanceStatus(entry, 1000, { now: Date.parse('2026-02-01T08:00:00') });
+    assert.equal(whileOpen.state, 'ok');
+    assert.equal(whileOpen.dueAt, new Date(2026, 6, 1, 8, 0, 0).getTime());
+    assert.equal(whileOpen.daysLeft, 150);
+
+    const soon = maintenanceStatus(entry, 1000, { now: Date.parse('2026-06-01T08:00:00') });
+    assert.equal(soon.state, 'soon');
+    assert.equal(soon.daysLeft, 30);
+
+    const overdue = maintenanceStatus(entry, 1000, { now: Date.parse('2026-07-03T08:00:00') });
+    assert.equal(overdue.state, 'due');
+    assert.equal(overdue.overdueDays, 2);
+
+    // Sin aviso activo el estado es "na" aunque haya intervalos.
+    assert.equal(maintenanceStatus({ ...entry, alertEnabled: false }, 1000, { now: Date.parse('2026-07-05') }).state, 'na');
+});
+
+test('maintenanceCost uses the manual total or labor plus parts', () => {
+    assert.equal(maintenanceCost({ totalCost: 120, laborCost: 50, partsCost: 80 }), 120);
+    assert.equal(maintenanceCost({ laborCost: 50, partsCost: 80 }), 130);
+    assert.equal(maintenanceCost({ partsCost: 80 }), 80);
+    assert.equal(maintenanceCost({}), null);
 });

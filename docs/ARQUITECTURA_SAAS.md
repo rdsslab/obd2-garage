@@ -1,6 +1,6 @@
 # Arquitectura del producto OBD2 Garage
 
-Estado: **Fase 0 — diseño validado, sin cambios funcionales todavía**.
+Estado: **Fase 1 completada (catálogos, unidades, gastos y mantenimiento recurrente); importación JSON pendiente**.
 Este documento es la fuente de verdad para el esquema de datos, el contrato de
 sincronización, la retención y el catálogo de endpoints del servidor. Cualquier
 cambio de alcance se anota aquí antes de implementarlo.
@@ -923,21 +923,22 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 
 ## 13. Fases de implementación
 
-### Fase 0 — Renombre y diseño (esta entrega)
+### Fase 0 — Renombre y diseño (completada)
 
 - [x] Renombrar el repositorio a `obd2-garage`.
 - [x] Actualizar URLs en README y documentación.
 - [x] Escribir este documento.
 - [ ] Validar planes/precios y proveedor de pago (no bloquea el esquema).
 
-### Fase 1 — PWA personal: catálogos y libro de gastos
+### Fase 1 — PWA personal: catálogos y libro de gastos (completada)
 
-- Catálogos editables de combustible y mantenimiento.
-- Unidades universales y moneda.
-- Libro de combustible/gastos con desglose mano de obra/repuestos.
-- Planes de mantenimiento por km y meses, con recordatorios in-app.
-- Migración de datos actuales con respaldo previo.
-- Exportación/importación JSON y reporte HTML.
+- [x] Catálogos editables de combustible y mantenimiento.
+- [x] Unidades universales y moneda.
+- [x] Libro de combustible/gastos con desglose mano de obra/repuestos.
+- [x] Planes de mantenimiento por km y meses, con recordatorios in-app.
+- [x] Migración de datos actuales con respaldo previo.
+- [x] Exportación JSON y reporte HTML.
+- [ ] Importación JSON (pendiente).
 
 ### Fase 2 — Retención y diagnóstico personal
 

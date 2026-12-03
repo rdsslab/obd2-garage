@@ -17,6 +17,7 @@ function seed() {
     store.saveOdometer({ profileId: a.id, date: '2026-01-02', time: '08:00', km: 1300, notes: 'viaje' });
     store.saveFuel({ profileId: a.id, date: '2026-01-02', time: '08:10', km: 1300, gallons: 10, totalPaid: 45, pricePerGallon: 4.5, levelAfter: 100, fuelType: 'type2' });
     store.saveMaintenance({ profileId: a.id, date: '2026-01-03', time: '09:00', km: 1300, type: 'oil', durationKm: 5000, alertEnabled: true, notes: 'aceite sintético' });
+    store.saveExpense({ profileId: a.id, date: '2026-01-04', time: '10:00', amount: 30, category: 'insurance', vendor: 'Aseguradora' });
     store.saveDtc({
         profileId: a.id, createdAt: Date.parse('2026-01-03T10:00:00'), source: 'SIM',
         dtcs: [{ code: 'P0301', detail: '01', present: true, milOn: true, info: { description: 'Misfire' } }], errors: [],
@@ -67,6 +68,10 @@ test('buildVehicleReport gathers only the data of the selected vehicle', async (
     assert.equal(data.metrics.latestKmPerGal, null);
     assert.equal(data.manualKm.length, 1);
     assert.equal(data.refuels.length, 1);
+    assert.equal(data.expenses.length, 1);
+    assert.equal(data.expenses[0].category, 'insurance');
+    assert.equal(data.settings.distanceUnit, 'km');
+    assert.ok(data.catalogs.fuelTypes.length > 0);
     assert.equal(data.maintenance.length, 1);
     assert.equal(data.maintenance[0].type, 'oil');
     assert.equal(data.dtcHistory[0].dtcs[0].code, 'P0301');
@@ -90,8 +95,20 @@ test('HTML report is readable and escapes vehicle data', async () => {
     assert.match(report.html, /P0301/);
     assert.match(report.html, /ABC123/);
     assert.match(report.html, /Historial de tanqueo/);
+    assert.match(report.html, /Otros gastos/);
+    assert.match(report.html, /Seguro/);
     assert.match(report.html, /Mantenimiento del vehículo/);
     assert.match(report.html, /Cambio de aceite de motor/);
+});
+
+test('custom catalog names replace the default translations in the HTML report', async () => {
+    const { store, a } = seed();
+    store.saveFuelType({ code: 'gasoline', name: 'Nafta premium', customName: true });
+    store.saveMaintenanceType({ code: 'oil', name: 'Aceite 5W-30', category: 'preventive', customName: true });
+    const report = await buildVehicleReport({ store, profileId: a.id, client: null, trips: null });
+    assert.match(report.html, /Nafta premium/);
+    assert.match(report.html, /Aceite 5W-30/);
+    assert.doesNotMatch(report.html, /Cambio de aceite de motor/);
 });
 
 test('export without a profile still produces an empty report', async () => {

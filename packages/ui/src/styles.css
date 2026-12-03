@@ -314,6 +314,19 @@ input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 8px; borde
 .maint-badge.soon { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
 .maint-badge.due { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
 .maint-badge.na { background: var(--surface); color: var(--muted); }
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.catalog-column { display: flex; flex-direction: column; gap: 8px; }
+.catalog-column h3 { font-size: .95rem; margin: 0; }
+.catalog-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow: auto; }
+.catalog-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); }
+.catalog-item > .info { flex: 1; min-width: 0; }
+.catalog-item strong { font-size: .85rem; }
+.catalog-item small { display: block; color: var(--muted); font-size: .74rem; }
+.catalog-item.inactive { opacity: .55; }
+.catalog-item .btn { padding: 5px 10px; min-height: 32px; }
+.catalog-item .switch { font-size: .75rem; }
+.catalog-add { margin-top: 4px; }
+.catalog-add input { flex: 1; min-width: 120px; }
 
 /* Gauges de consumo (km/gal) */
 .fuel-live-layout, .fuel-history-layout { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }

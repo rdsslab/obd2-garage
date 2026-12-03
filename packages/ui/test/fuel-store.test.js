@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FuelStore, FUEL_KEY } from '../src/fuel-store.js';
+import { FuelStore, FUEL_KEY, FUEL_BACKUP_KEY, STATE_VERSION } from '../src/fuel-store.js';
 import { fuelMetrics } from '../src/fuel-model.js';
+import { DEFAULT_SETTINGS } from '../src/units.js';
 
 class MemoryStorage {
     constructor() { this.map = new Map(); }
@@ -147,4 +148,90 @@ test('FuelStore saves, updates and deletes maintenance records per vehicle', () 
     store.deleteMaintenance(saved.id);
     assert.equal(store.maintenance(p.id).length, 0);
     assert.equal(new FuelStore(store.storage).maintenance(p.id).length, 0);
+});
+
+test('v2 defaults, unit settings, editable catalogs and expenses persist', () => {
+    const storage = new MemoryStorage();
+    const store = new FuelStore(storage);
+
+    assert.deepEqual(store.settings, DEFAULT_SETTINGS);
+    store.setSettings({ currency: 'eur', distanceUnit: 'mi', volumeUnit: 'l', consumptionUnit: 'l_100km' });
+    assert.deepEqual(store.settings, {
+        currency: 'EUR', distanceUnit: 'mi', volumeUnit: 'l', consumptionUnit: 'l_100km',
+    });
+
+    const customFuel = store.saveFuelType({ name: 'Hidrógeno' });
+    assert.equal(customFuel.code, 'hidrogeno');
+    assert.equal(store.fuelType('hidrogeno').name, 'Hidrógeno');
+    const renamedFuel = store.saveFuelType({ code: 'gasoline', name: 'Nafta', customName: true });
+    assert.equal(renamedFuel.customName, true);
+    assert.equal(renamedFuel.name, 'Nafta');
+    store.setFuelTypeActive('diesel', false);
+    assert.equal(store.fuelTypes().find(x => x.code === 'diesel').active, false);
+    assert.equal(store.fuelTypes({ includeInactive: false }).some(x => x.code === 'diesel'), false);
+
+    const customMaint = store.saveMaintenanceType({ name: 'Alineación', category: 'routine' });
+    assert.equal(customMaint.code, 'alineacion');
+    assert.equal(customMaint.category, 'routine');
+    const renamedMaint = store.saveMaintenanceType({ code: 'oil', name: 'Aceite 5W-30', category: 'preventive', customName: true });
+    assert.equal(renamedMaint.customName, true);
+
+    const p = store.saveProfile({ name: 'Auto', fuelType: 'gasoline', tankCapacity: 10, initialKm: 0 });
+    store.saveExpense({
+        profileId: p.id, date: '2026-02-01', time: '10:00', amount: 35.5,
+        category: 'insurance', vendor: 'Aseguradora', notes: 'mensual',
+    });
+    assert.equal(store.expenses(p.id).length, 1);
+    assert.equal(store.expenses(p.id)[0].category, 'insurance');
+    assert.equal(store.expenses(p.id)[0].amount, 35.5);
+
+    const maint = store.saveMaintenance({
+        profileId: p.id, date: '2026-02-02', time: '09:00', km: 1000, type: 'alineacion',
+        intervalMonths: 6, laborCost: 20, partsCost: 5, alertEnabled: true,
+    });
+    assert.equal(maint.intervalMonths, 6);
+    assert.equal(maint.totalCost, 25);
+
+    store.deleteExpense(store.expenses(p.id)[0].id);
+    assert.equal(store.expenses(p.id).length, 0);
+
+    const reloaded = new FuelStore(storage);
+    assert.deepEqual(reloaded.settings, store.settings);
+    assert.equal(reloaded.fuelType('hidrogeno').name, 'Hidrógeno');
+    assert.equal(reloaded.fuelType('gasoline').name, 'Nafta');
+    assert.equal(reloaded.fuelType('gasoline').customName, true);
+    assert.equal(reloaded.maintenanceType('alineacion').category, 'routine');
+    assert.equal(reloaded.maintenanceType('oil').name, 'Aceite 5W-30');
+    assert.equal(reloaded.maintenanceType('oil').customName, true);
+    assert.equal(reloaded.maintenance(p.id)[0].intervalMonths, 6);
+});
+
+test('a v1 document is migrated to v2 and the original is backed up once', () => {
+    const storage = new MemoryStorage();
+    const v1 = {
+        currency: 'COP',
+        activeProfileId: 'p1',
+        profiles: [{ id: 'p1', name: 'Viejo', fuelType: 'type2', tankCapacity: 10, initialKm: 100 }],
+        odometer: [{ id: 'o1', profileId: 'p1', date: '2026-01-01', km: 100 }],
+        fuel: [{ id: 'f1', profileId: 'p1', date: '2026-01-02', gallons: 5, totalPaid: 20, fuelType: 'type2' }],
+        maintenance: [{ id: 'm1', profileId: 'p1', date: '2026-01-03', km: 100, type: 'oil', durationKm: 5000, alertEnabled: true }],
+        dtc: [], ecu: [], trips: [],
+    };
+    storage.setItem(FUEL_KEY, JSON.stringify(v1));
+
+    const store = new FuelStore(storage);
+    const state = store.read();
+    assert.equal(state.version, STATE_VERSION);
+    assert.equal(state.settings.currency, 'COP');
+    assert.equal(store.profile('p1').fuelType, 'gasoline');
+    assert.equal(store.fuelLogs('p1')[0].fuelType, 'gasoline');
+    assert.deepEqual(store.expenses(), []);
+    assert.ok(store.fuelTypes().length > 0 && store.maintenanceTypes().length > 0);
+    assert.equal(storage.getItem(FUEL_BACKUP_KEY), JSON.stringify(v1));
+
+    // Una segunda lectura no pisa la copia original.
+    const before = storage.getItem(FUEL_BACKUP_KEY);
+    store.read();
+    assert.equal(storage.getItem(FUEL_BACKUP_KEY), before);
+    assert.equal(new FuelStore(storage).settings.currency, 'COP');
 });

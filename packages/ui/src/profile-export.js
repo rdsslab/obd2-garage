@@ -6,8 +6,11 @@
  * de sensores asociadas a ese vehículo (las locales y las del servidor).
  * La misma información se presenta como JSON y como informe HTML legible.
  */
-import { fuelMetrics, latestEffectiveKm, maintenanceStatus } from './fuel-model.js';
+import { fuelMetrics, latestEffectiveKm, maintenanceCost, maintenanceStatus } from './fuel-model.js';
 import { getLang, t } from './i18n.js';
+import {
+    consumptionFromKmPerUsGallon, fromKm, fromUsGallons, priceFromUsGallon, shortUnitLabel,
+} from './units.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (n, d = 2) => (n == null || n === '' ? '—' : Number(n).toFixed(d).replace(/\.0+$/, ''));
@@ -37,9 +40,15 @@ const defaultFetchText = async (url) => {
 export async function buildVehicleReport({ store, profileId, client = null, trips = null, fetchText = null } = {}) {
     const profile = store.profile(profileId) || null;
     const currency = store.currency || 'USD';
+    const settings = store.settings;
     const manualKm = store.odometer(profileId);
     const refuels = store.fuelLogs(profileId);
+    const expenses = store.expenses(profileId);
     const maintenance = store.maintenance(profileId);
+    const catalogs = {
+        fuelTypes: store.fuelTypes(),
+        maintenanceTypes: store.maintenanceTypes(),
+    };
     const metrics = fuelMetrics(refuels, { odometerEntries: manualKm });
     const currentKm = latestEffectiveKm(profile, refuels, manualKm, maintenance);
     const dtcHistory = store.dtcLogs(profileId);
@@ -87,14 +96,17 @@ export async function buildVehicleReport({ store, profileId, client = null, trip
     const generatedAt = new Date().toISOString();
     const data = {
         type: 'obdii-vehicle-export',
-        version: 1,
+        version: 2,
         generatedAt,
         currency,
+        settings,
+        catalogs,
         profile,
         currentKm: { km: currentKm.km, source: currentKm.source, date: currentKm.entry?.date || '', time: currentKm.entry?.time || '' },
         metrics,
         manualKm,
         refuels,
+        expenses,
         maintenance,
         dtcHistory,
         ecuHistory,
@@ -132,44 +144,83 @@ function dtcTable(read) {
 
 function renderHtml(data) {
     const p = data.profile;
+    const settings = data.settings || { distanceUnit: 'km', volumeUnit: 'gal_us', consumptionUnit: 'km_l' };
     const label = (key) => esc(t(key));
+    const i18nOr = (key, fallback) => {
+        const value = t(key);
+        return value === key ? fallback : value;
+    };
+    const fuelTypes = new Map((data.catalogs?.fuelTypes || []).map(x => [x.code, x]));
+    const maintTypes = new Map((data.catalogs?.maintenanceTypes || []).map(x => [x.code, x]));
+    const fuelName = (code) => {
+        const item = fuelTypes.get(code);
+        if (item?.customName && item.name) return item.name;
+        return i18nOr(`fuel.type.${code}`, item?.name || code || '—');
+    };
+    const maintName = (code) => {
+        const item = maintTypes.get(code);
+        if (item?.customName && item.name) return item.name;
+        return i18nOr(`maint.type.${code}`, item?.name || code || '—');
+    };
+    const money = (value) => (value == null ? '—' : `${data.currency} ${num(value, 2)}`);
+    const dist = (km, d = 0) => (km == null ? '—' : `${num(fromKm(km, settings.distanceUnit), d)} ${shortUnitLabel(settings.distanceUnit)}`);
+    const vol = (gallons, d = 2) => (gallons == null ? '—' : `${num(fromUsGallons(gallons, settings.volumeUnit), d)} ${shortUnitLabel(settings.volumeUnit)}`);
+    const price = (perGallon) => (perGallon == null ? '—' : `${data.currency} ${num(priceFromUsGallon(perGallon, settings.volumeUnit), 2)}/${shortUnitLabel(settings.volumeUnit)}`);
+    const cons = (kmPerGallon, d = 1) => {
+        const value = consumptionFromKmPerUsGallon(kmPerGallon, settings.consumptionUnit);
+        return value == null ? '—' : `${num(value, d)} ${shortUnitLabel(settings.consumptionUnit)}`;
+    };
+    const costPerDist = (costPerKm, d = 2) => {
+        if (costPerKm == null) return '—';
+        const kmPerDisplay = fromKm(1, settings.distanceUnit) || 1;
+        return `${data.currency} ${num(costPerKm / kmPerDisplay, d)}/${shortUnitLabel(settings.distanceUnit)}`;
+    };
     const when = (e) => `${e.date || ''} ${e.time || ''}`.trim() || (e.createdAt ? new Date(e.createdAt).toLocaleString() : '—');
     const profileRows = p ? [
         [label('profile.title'), p.name],
-        [label('fuel.fuelType'), t(`fuel.${p.fuelType || 'type1'}`)],
-        [label('fuel.tank'), num(p.tankCapacity, 1)],
-        [label('fuel.initialKm'), num(p.initialKm, 0)],
+        [label('fuel.fuelType'), fuelName(p.fuelType)],
+        [label('fuel.tank'), vol(p.tankCapacity, 1)],
+        [label('fuel.initialKm'), dist(p.initialKm, 0)],
         [label('fuel.brand'), p.brand || '—'], [label('fuel.model'), p.model || '—'],
         [label('fuel.year'), p.year || '—'], [label('fuel.plate'), p.plate || '—'],
+        [label('settings.distanceUnit'), t(`units.distance.${settings.distanceUnit}`)],
+        [label('settings.volumeUnit'), t(`units.volume.${settings.volumeUnit}`)],
+        [label('settings.consumptionUnit'), t(`units.consumption.${settings.consumptionUnit}`)],
         [label('common.notes'), p.notes || '—'],
     ] : [];
     const metricRows = [
-        [label('fuel.kmPerGal'), num(data.metrics.kmPerGal, 1), label('fuel.avg')],
-        [label('fuel.costPerKm', { cur: data.currency }), num(data.metrics.costPerKm, 3), label('fuel.avg')],
-        [label('fuel.kmPerGal'), num(data.metrics.latestKmPerGal, 1), label('fuel.last')],
-        [label('fuel.costPerKm', { cur: data.currency }), num(data.metrics.latestCostPerKm, 3), label('fuel.last')],
+        [label('export.consumption'), cons(data.metrics.kmPerGal, 1), label('fuel.avg')],
+        [label('export.costPerDistance'), costPerDist(data.metrics.costPerKm, 3), label('fuel.avg')],
+        [label('export.consumption'), cons(data.metrics.latestKmPerGal, 1), label('fuel.last')],
+        [label('export.costPerDistance'), costPerDist(data.metrics.latestCostPerKm, 3), label('fuel.last')],
     ];
-    const kmRows = data.manualKm.map(e => [when(e), num(e.km, 0), e.notes || '—']);
+    const kmRows = data.manualKm.map(e => [when(e), dist(e.km, 0), e.notes || '—']);
     const fuelRows = data.refuels.map(e => [
-        when(e), num(e.km, 0), num(e.gallons, 2), `${data.currency} ${num(e.totalPaid, 2)}`,
-        `${data.currency} ${num(e.pricePerGallon, 2)}`, `${num(e.levelAfter, 0)} %`, t(`fuel.${e.fuelType || 'type1'}`), e.notes || '—',
+        when(e), dist(e.km, 0), vol(e.gallons, 2), money(e.totalPaid),
+        price(e.pricePerGallon), `${num(e.levelAfter, 0)} %`, fuelName(e.fuelType), e.notes || '—',
     ]);
     const maintRows = (data.maintenance || []).map(e => {
-        const type = t(`maint.type.${e.type || 'other'}`);
         const st = maintenanceStatus(e, data.currentKm?.km);
         const status = st.state === 'due' ? t('maint.status.due')
             : st.state === 'soon' ? t('maint.status.soon')
             : st.state === 'ok' ? t('maint.status.ok')
             : '—';
         return [
-            when(e), type, num(e.km, 0),
-            e.durationKm ? `${num(e.durationKm, 0)} km` : '—',
-            st.dueKm ? `${num(st.dueKm, 0)} km` : '—',
+            when(e), maintName(e.type), dist(e.km, 0),
+            e.durationKm ? dist(e.durationKm, 0) : '—',
+            e.intervalMonths ? t('maint.monthsShort', { n: e.intervalMonths }) : '—',
+            st.dueKm ? dist(st.dueKm, 0) : '—',
+            st.dueAt ? new Date(st.dueAt).toLocaleDateString(getLang()) : '—',
             status,
+            money(maintenanceCost(e)),
             e.alertEnabled ? t('common.yes') : t('common.no'),
             e.notes || '—',
         ];
     });
+    const expenseRows = (data.expenses || []).map(e => [
+        when(e), i18nOr(`expense.category.${e.category}`, e.category || '—'),
+        money(e.amount), e.vendor || '—', e.notes || '—',
+    ]);
     const ecu = data.ecuHistory[0];
     const ecuRows = (ecu?.entries || []).map(e => [e.name, e.text || (e.empty ? t('ecu.notProgrammed') : '—'), e.hex || '—']);
     const recRows = (list) => list.map(tr => [
@@ -179,12 +230,14 @@ function renderHtml(data) {
         tr.csv != null ? label('export.csvIncluded') : (tr.csvError ? label('export.csvUnavailable') : (tr.records ? `${tr.records.length} ${label('export.samples')}` : '—')),
     ]);
     const section = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
+    const source = data.currentKm?.source || 'initial';
+    const sourceLabel = t(`profile.source${source[0].toUpperCase()}${source.slice(1)}`);
 
     return `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(t('export.title'))} — ${esc(p?.name || '')}</title>
 <style>
-body{font:14px/1.5 system-ui,sans-serif;color:#17202a;margin:0 auto;padding:20px;max-width:960px}
+body{font:14px/1.5 system-ui,sans-serif;color:#17202a;margin:0 auto;padding:20px;max-width:1100px}
 h1,h2{line-height:1.25}h2{margin-top:28px;border-bottom:1px solid #dde3ea;padding-bottom:6px;font-size:1.15rem}
 table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1px solid #dde3ea;padding:6px 8px;text-align:left;vertical-align:top}
 th{background:#f2f6fa}tr:nth-child(even) td{background:#fafcfd}details{margin:8px 0;padding:6px;border:1px solid #e4e9ef;border-radius:6px}
@@ -195,11 +248,12 @@ summary{cursor:pointer;font-weight:600}.muted,.empty{color:#5b6b7b}.head{display
 <button onclick="print()">${esc(t('export.print'))}</button></div>
 <p class="muted">${esc(t('export.generated'))}: ${esc(new Date(data.generatedAt).toLocaleString())} · ${esc(data.currency)}</p>
 ${section(label('profile.title'), table([label('export.field'), label('export.value')], profileRows))}
-${section(label('profile.currentTitle'), `<p><strong>${num(data.currentKm.km, 0)} km</strong> · ${esc(t(`profile.source${data.currentKm.source[0].toUpperCase()}${data.currentKm.source.slice(1)}`))}</p>`)}
+${section(label('profile.currentTitle'), `<p><strong>${dist(data.currentKm.km, 0)}</strong> · ${esc(sourceLabel)}</p>`)}
 ${section(label('fuel.metricsTitle'), table([label('export.field'), label('export.value'), label('export.detail')], metricRows))}
 ${section(label('profile.manualList'), table([label('common.date'), label('common.km'), label('common.notes')], kmRows))}
 ${section(label('fuel.list'), table([label('common.date'), label('common.km'), label('fuel.gallons'), label('fuel.totalPaid'), label('fuel.priceGal'), label('fuel.levelAfter'), label('fuel.fuelType'), label('common.notes')], fuelRows))}
-${section(label('maint.title'), table([label('common.date'), label('maint.type'), label('common.km'), label('maint.interval'), label('maint.dueKm'), label('maint.status'), label('maint.alert'), label('common.notes')], maintRows))}
+${section(label('expense.title'), table([label('common.date'), label('expense.category'), label('expense.amount'), label('expense.vendor'), label('common.notes')], expenseRows))}
+${section(label('maint.title'), table([label('common.date'), label('maint.type'), label('common.km'), label('maint.interval'), label('maint.months'), label('maint.dueKm'), label('maint.dueAt'), label('maint.status'), label('maint.totalCost'), label('maint.alert'), label('common.notes')], maintRows))}
 ${section(label('export.dtcs'), data.dtcHistory.length ? data.dtcHistory.map(dtcTable).join('') : `<p class="empty">${esc(t('export.noData'))}</p>`)}
 ${section(label('export.ecu'), ecu ? `<p class="muted">${esc(new Date(ecu.createdAt).toLocaleString())}${ecu.profile?.name ? ` · ${esc(ecu.profile.name)} — ${esc(ecu.profile.vehicle)}` : ''}</p>${table([label('export.field'), label('export.value'), 'HEX'], ecuRows)}` : `<p class="empty">${esc(t('export.noData'))}</p>`)}
 ${section(label('export.recordings'), `<h3>${esc(t('export.localRecordings'))}</h3>${table([label('common.date'), label('export.samples'), label('export.size'), label('export.detail')], recRows(data.recordings.local))}
