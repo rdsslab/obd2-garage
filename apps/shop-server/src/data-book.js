@@ -177,6 +177,16 @@ export function withBook(store, db) {
         return store.updateMaintenancePlan(orgId, id, { active: false });
     };
 
+    /** Tombstone de sincronización: la fila desaparece del pull. */
+    store.softDeleteMaintenancePlan = (orgId, id) => {
+        const before = store.getMaintenancePlan(orgId, id);
+        if (!before) return null;
+        db.prepare(`UPDATE maintenance_plan SET deleted_at = ?, updated_at = ?, rev = rev + 1
+            WHERE id = ? AND org_id = ? AND deleted_at IS NULL`)
+            .run(nowIso(), nowIso(), id, orgId);
+        return before;
+    };
+
     /**
      * Recalcula el plan tras registrar un servicio: último servicio y próxima
      * due date (el primero que se cumpla entre km y meses, docs §4.5).

@@ -31,7 +31,13 @@ const app = createApp({ db, config, jwtKey });
 
 const publicDir = process.env.SHOP_PUBLIC_DIR
     || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const serveStatic = createStatic({ root: publicDir, log: level });
+// Módulos puros de shop-core servidos al navegador (sin paso de compilación).
+const shopCoreSrc = path.dirname(fileURLToPath(import.meta.resolve('@obd2/shop-core')));
+const serveStatic = createStatic({
+    root: publicDir,
+    mounts: [{ prefix: 'vendor/shop-core', dir: shopCoreSrc }],
+    log: level,
+});
 
 const server = http.createServer((req, res) => {
     Promise.resolve(serveStatic(req, res))

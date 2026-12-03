@@ -24,9 +24,13 @@ import { bearerToken, verifyJwt, signJwt, hashPassword, verifyPassword } from '.
 import { transaction, schemaVersion } from './db.js';
 import { createStore } from './data.js';
 import { registerBookRoutes } from './routes-book.js';
+import { registerSyncRoutes } from './routes-sync.js';
 
 const ENV_SUFFIXES = new Set(['dev', 'qa', 'prd']);
 const BASE_PATH = '/api/obd2-garage';
+
+/** Entidades de negocio que se replican por /sync/pull (docs §7.4). */
+const SYNC_LOG_ENTITIES = new Set(['vehicle', 'customer', 'maintenance_plan', 'fuel_entry', 'expense', 'maintenance_record']);
 
 // Hash de relleno: comparación constante aunque el correo no exista.
 const DUMMY_HASH = 'scrypt$00000000000000000000000000000000$' + '0'.repeat(128);
@@ -158,8 +162,12 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
         };
     };
 
-    /** Auditoría de una mutación (mismo actor, misma organización). */
-    const audit = (ctx, action, entity, entityId, { before = null, after = null } = {}) => {
+    /**
+     * Auditoría de una mutación (mismo actor, misma organización).
+     * Además alimenta `change_log` para /sync/pull: así los cambios hechos por
+     * REST y por sincronización comparten el mismo historial de replicación.
+     */
+    const audit = (ctx, action, entity, entityId, { before = null, after = null, changeLog = true } = {}) => {
         ctx.store.writeAudit({
             id: uuidv7(),
             orgId: ctx.orgId,
@@ -172,6 +180,22 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
             after: clone(after),
             ip: ctx.ip,
             userAgent: ctx.userAgent,
+        });
+
+        if (!changeLog || !ctx.orgId || !SYNC_LOG_ENTITIES.has(entity)) return;
+        const op = /\.(delete|archive|revoke|deactivate)$/.test(action) ? 'delete' : 'upsert';
+        const row = op === 'delete' ? (before ?? { id: entityId }) : (after ?? { id: entityId });
+        if (!row) return;
+        ctx.store.logChange({
+            orgId: ctx.orgId,
+            entity,
+            entityId,
+            op,
+            vehicleId: entity === 'vehicle' ? entityId : row.vehicleId ?? null,
+            actorUserId: ctx.userId,
+            actorRole: ctx.role,
+            deviceId: null,
+            payload: row,
         });
     };
 
@@ -632,6 +656,10 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
     // ------------------------------------------------------------- libro del taller
 
     registerBookRoutes(router, { store, db, audit });
+
+    // ------------------------------------------------------------- sincronización
+
+    registerSyncRoutes(router, { store, db, audit });
 
     return { handle, store, config, jwtKey, router };
 }

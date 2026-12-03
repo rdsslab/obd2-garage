@@ -12,6 +12,7 @@ import { createStatic } from '../src/static.js';
 import { hashPassword } from '../src/auth.js';
 
 const DEFAULT_PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const SHOP_CORE_SRC = path.dirname(fileURLToPath(import.meta.resolve('@obd2/shop-core')));
 
 export const JWT_KEY = 'clave-de-pruebas-suficientemente-larga-0123456789';
 export const BASE = '/api/obd2-garage';
@@ -37,7 +38,11 @@ export async function startApp({ config = {}, publicDir = null } = {}) {
         db, config: merged, jwtKey: config.jwtKey ?? JWT_KEY,
         log: config.quietLog === false ? (level, msg, err) => console[level === 'error' ? 'error' : 'log'](msg, err ?? '') : () => {},
     });
-    const serveStatic = createStatic({ root: publicDir ?? DEFAULT_PUBLIC, log: () => {} });
+    const serveStatic = createStatic({
+        root: publicDir ?? DEFAULT_PUBLIC,
+        mounts: [{ prefix: 'vendor/shop-core', dir: SHOP_CORE_SRC }],
+        log: () => {},
+    });
     const server = http.createServer((req, res) => {
         Promise.resolve(serveStatic(req, res))
             .then(handled => (handled ? undefined : app.handle(req, res)));

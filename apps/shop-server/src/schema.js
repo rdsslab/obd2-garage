@@ -10,7 +10,7 @@
  * guarda qué versión tiene la base.
  */
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /**
  * Catálogos globales (org_id NULL) con UUID fijos: idempotentes y estables
@@ -298,5 +298,40 @@ export const MIGRATIONS = [
                 maintenance.run(id, code, name, category, sort, at, at);
             }
         },
+    },
+    {
+        version: 3,
+        statements: [
+            // Registro de cambios por organización: alimenta /sync/pull y los
+            // tombstones (op = 'delete', se conservan 180 días, docs §7).
+            `CREATE TABLE IF NOT EXISTS change_log (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                seq INTEGER NOT NULL,
+                entity TEXT NOT NULL,
+                entity_id TEXT,
+                op TEXT NOT NULL,
+                vehicle_id TEXT,
+                actor_user_id TEXT,
+                actor_role TEXT,
+                device_id TEXT,
+                payload_json TEXT,
+                created_at TEXT NOT NULL
+            )`,
+            `CREATE UNIQUE INDEX IF NOT EXISTS idx_change_log_org_seq ON change_log (org_id, seq)`,
+            `CREATE INDEX IF NOT EXISTS idx_change_log_vehicle ON change_log (org_id, vehicle_id)`,
+
+            // Idempotencia del push: cada op_id se aplica una sola vez (docs §7.1).
+            `CREATE TABLE IF NOT EXISTS sync_operation (
+                op_id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                device_id TEXT,
+                entity TEXT,
+                entity_id TEXT,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_sync_operation_org ON sync_operation (org_id, created_at)`,
+        ],
     },
 ];

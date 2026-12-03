@@ -6,8 +6,15 @@
  * HTML escapado. El token y la organización activa viven en localStorage.
  */
 
+/**
+ * Módulos puros de shop-core servidos por el propio servidor: ids UUID v7 y
+ * motor de sincronización (cola + lotes + reintentos, docs §7.5).
+ */
+import { createSyncEngine, localStorageAdapter, uuidv7 } from '/vendor/shop-core/index.js';
+
 const TOKEN_KEY = 'shop.token.v1';
 const ORG_KEY = 'shop.org.v1';
+const DEVICE_KEY = 'shop.device.v1';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value) => String(value ?? '')
@@ -23,7 +30,19 @@ const state = {
     user: null,
     role: null,
     memberships: [],
+    engine: null,
+    online: navigator.onLine,
     caches: { fuelTypes: [], maintenanceTypes: [] },
+};
+
+/** Identificador estable del dispositivo para /sync/push. */
+const deviceId = () => {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+        id = uuidv7();
+        localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
 };
 
 // ------------------------------------------------------------------ API
@@ -37,14 +56,28 @@ class ApiError extends Error {
     }
 }
 
-async function api(path, { method = 'GET', body } = {}) {
+/**
+ * Llamada HTTP. Con `sync`, un fallo de red encola la operación en el motor
+ * local-first y devuelve `{ queued: true }` en vez de romper la UI.
+ */
+async function api(path, { method = 'GET', body, sync = null } = {}) {
     const headers = {};
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (state.token) headers.authorization = `Bearer ${state.token}`;
     if (state.orgId) headers['x-org-id'] = state.orgId;
-    const res = await fetch(`/api/obd2-garage${path}`, {
-        method, headers, body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+    let res;
+    try {
+        res = await fetch(`/api/obd2-garage${path}`, {
+            method, headers, body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
+    } catch (error) {
+        if (sync && state.engine) {
+            state.engine.enqueue(sync);
+            toast('Sin conexión: guardado en la cola local');
+            return { queued: true };
+        }
+        throw new Error('Sin conexión con el servidor');
+    }
     const text = await res.text();
     const payload = text ? JSON.parse(text) : null;
     if (!res.ok) {
@@ -74,6 +107,7 @@ const banner = (message) => {
 
 function logout() {
     state.token = null; state.orgId = null; state.user = null; state.role = null;
+    state.engine = null;
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(ORG_KEY);
     renderAuth();
@@ -111,8 +145,79 @@ async function enterApp() {
     $('#screen-app').hidden = false;
     state.caches.fuelTypes = (await api('/catalogs/fuel-types')).items;
     state.caches.maintenanceTypes = (await api('/catalogs/maintenance-types')).items;
+
+    // Motor de sincronización por organización: cola en localStorage, cursor
+    // propio y reintentos exponenciales (docs §7.5).
+    state.engine = createSyncEngine({
+        adapter: localStorageAdapter(localStorage, { key: `shop.sync.${state.orgId}` }),
+        transport: {
+            push: (batch) => api('/sync/push', { method: 'POST', body: batch }),
+            pull: (since, limit) => api(`/sync/pull?since=${since}&limit=${limit}`),
+        },
+        deviceId: deviceId(),
+        onEvent: onSyncEvent,
+        onApply: () => { /* la vista se refresca por REST tras el flush */ },
+    });
+    updateSyncBadge();
+    flushSync({ silent: true });
     route();
 }
+
+// ------------------------------------------------------------------ sincronización
+
+function onSyncEvent(event) {
+    updateSyncBadge();
+    if (event.type === 'conflict') {
+        toast('Conflicto: el servidor tiene la versión más reciente del registro', true);
+    } else if (event.type === 'rejected') {
+        toast(`Cambio rechazado por el servidor: ${event.reason ?? 'ver los datos'}`, true);
+    }
+}
+
+function updateSyncBadge() {
+    const el = $('#sync-state');
+    if (!el) return;
+    if (!state.engine) { el.hidden = true; return; }
+    const { pending } = state.engine.status();
+    el.hidden = false;
+    el.classList.toggle('offline', !state.online);
+    if (!state.online) {
+        el.textContent = 'Sin conexión';
+        el.title = pending ? `${pending} cambio(s) en cola` : '';
+    } else if (pending > 0) {
+        el.textContent = `${pending} pendiente${pending === 1 ? '' : 's'}`;
+        el.title = 'Cambios guardados localmente; se envían al recuperar conexión';
+    } else {
+        el.textContent = 'Sincronizado';
+        el.title = '';
+    }
+}
+
+/** Vacía la cola y avanza el cursor del servidor. */
+async function flushSync({ silent = false } = {}) {
+    if (!state.engine || !state.online) { updateSyncBadge(); return; }
+    try {
+        const before = state.engine.pending();
+        const res = await state.engine.flush({ force: true });
+        await state.engine.pull().catch(() => {});
+        if (!silent && res.flushed > 0) {
+            toast(`Sincronizados ${res.flushed} cambio(s)`);
+            route();
+        } else if (res.flushed === 0 && before > 0 && !silent) {
+            toast('Aún no se pudieron enviar los cambios', true);
+        }
+    } catch (error) {
+        if (!silent) toast(describeError(error), true);
+    } finally {
+        updateSyncBadge();
+    }
+}
+
+window.addEventListener('online', () => { state.online = true; updateSyncBadge(); flushSync(); });
+window.addEventListener('offline', () => { state.online = false; updateSyncBadge(); });
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !$('#screen-app').hidden) flushSync({ silent: true });
+});
 
 /** Capacidades mínimas del rol para ocultar acciones (el servidor decide igual). */
 const ROLE_CAPS = {
@@ -185,8 +290,14 @@ async function viewVehicles() {
         e.preventDefault();
         const form = new FormData(e.target);
         const body = Object.fromEntries([...form].filter(([, v]) => String(v).trim() !== ''));
+        const localId = uuidv7();
+        body.id = localId; // el REST lo ignora; el push offline lo usa
         try {
-            const res = await api('/vehicles', { method: 'POST', body });
+            const res = await api('/vehicles', {
+                method: 'POST', body,
+                sync: { entity: 'vehicle', op: 'upsert', id: localId, data: body },
+            });
+            if (res.queued) { location.hash = '#/vehicles'; return; }
             toast('Vehículo creado');
             location.hash = `#/vehicles/${res.vehicle.id}`;
         } catch (err) {
@@ -289,9 +400,14 @@ async function viewVehicle(id) {
 
     $('#archive-vehicle')?.addEventListener('click', async () => {
         if (!confirm('¿Archivar el vehículo? Conserva el historial.')) return;
-        await api(`/vehicles/${id}`, { method: 'DELETE' });
-        toast('Vehículo archivado');
-        route();
+        try {
+            const res = await api(`/vehicles/${id}`, {
+                method: 'DELETE',
+                sync: { entity: 'vehicle', op: 'delete', id },
+            });
+            if (!res.queued) toast('Vehículo archivado');
+            route();
+        } catch (err) { banner(describeError(err)); }
     });
     bindFuelForm(id);
     bindExpenseForm(id);
@@ -429,26 +545,35 @@ function bindFuelForm(vehicleId) {
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(form);
+        const localId = uuidv7();
+        const body = {
+            id: localId,
+            vehicleId,
+            filledAt: localInput(f.get('filledAt')),
+            odometerM: Number(f.get('odometerM')),
+            volumeMl: Math.round(Number(f.get('liters')) * 1000),
+            totalCents: Math.round(Number(f.get('total')) * 100),
+            isFull: f.get('isFull') === 'true',
+            station: f.get('station') || null,
+            fuelTypeId: f.get('fuelTypeId') || null,
+        };
         try {
-            await api('/fuel-entries', { method: 'POST', body: {
-                vehicleId,
-                filledAt: localInput(f.get('filledAt')),
-                odometerM: Number(f.get('odometerM')),
-                volumeMl: Math.round(Number(f.get('liters')) * 1000),
-                totalCents: Math.round(Number(f.get('total')) * 100),
-                isFull: f.get('isFull') === 'true',
-                station: f.get('station') || null,
-                fuelTypeId: f.get('fuelTypeId') || null,
-            }});
-            toast('Llenado registrado');
+            const res = await api('/fuel-entries', {
+                method: 'POST', body,
+                sync: { entity: 'fuel_entry', op: 'upsert', id: localId, data: body },
+            });
+            if (!res.queued) toast('Llenado registrado');
             route();
         } catch (err) { banner(describeError(err)); }
     });
     $('#view').querySelectorAll('[data-del-fuel]').forEach(btn => btn.addEventListener('click', async () => {
         if (!confirm('¿Borrar el llenado?')) return;
         try {
-            await api(`/fuel-entries/${btn.dataset.delFuel}`, { method: 'DELETE' });
-            toast('Llenado borrado');
+            const res = await api(`/fuel-entries/${btn.dataset.delFuel}`, {
+                method: 'DELETE',
+                sync: { entity: 'fuel_entry', op: 'delete', id: btn.dataset.delFuel },
+            });
+            if (!res.queued) toast('Llenado borrado');
             route();
         } catch (err) { banner(describeError(err)); }
     }));
@@ -460,24 +585,33 @@ function bindExpenseForm(vehicleId) {
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(form);
+        const localId = uuidv7();
+        const body = {
+            id: localId,
+            vehicleId,
+            category: String(f.get('category')).trim(),
+            incurredAt: localInput(f.get('incurredAt')),
+            odometerM: f.get('odometerM') ? Number(f.get('odometerM')) : null,
+            amountCents: Math.round(Number(f.get('amount')) * 100),
+            vendor: f.get('vendor') || null,
+        };
         try {
-            await api('/expenses', { method: 'POST', body: {
-                vehicleId,
-                category: String(f.get('category')).trim(),
-                incurredAt: localInput(f.get('incurredAt')),
-                odometerM: f.get('odometerM') ? Number(f.get('odometerM')) : null,
-                amountCents: Math.round(Number(f.get('amount')) * 100),
-                vendor: f.get('vendor') || null,
-            }});
-            toast('Gasto registrado');
+            const res = await api('/expenses', {
+                method: 'POST', body,
+                sync: { entity: 'expense', op: 'upsert', id: localId, data: body },
+            });
+            if (!res.queued) toast('Gasto registrado');
             route();
         } catch (err) { banner(describeError(err)); }
     });
     $('#view').querySelectorAll('[data-del-expense]').forEach(btn => btn.addEventListener('click', async () => {
         if (!confirm('¿Borrar el gasto?')) return;
         try {
-            await api(`/expenses/${btn.dataset.delExpense}`, { method: 'DELETE' });
-            toast('Gasto borrado');
+            const res = await api(`/expenses/${btn.dataset.delExpense}`, {
+                method: 'DELETE',
+                sync: { entity: 'expense', op: 'delete', id: btn.dataset.delExpense },
+            });
+            if (!res.queued) toast('Gasto borrado');
             route();
         } catch (err) { banner(describeError(err)); }
     }));
@@ -497,22 +631,31 @@ function bindPlanAndRecordForms(vehicleId) {
     planForm?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(planForm);
+        const localId = uuidv7();
+        const body = {
+            id: localId,
+            vehicleId,
+            maintenanceTypeId: f.get('maintenanceTypeId') || null,
+            intervalKm: f.get('intervalKm') ? Number(f.get('intervalKm')) : null,
+            intervalMonths: f.get('intervalMonths') ? Number(f.get('intervalMonths')) : null,
+        };
         try {
-            await api('/maintenance-plans', { method: 'POST', body: {
-                vehicleId,
-                maintenanceTypeId: f.get('maintenanceTypeId') || null,
-                intervalKm: f.get('intervalKm') ? Number(f.get('intervalKm')) : null,
-                intervalMonths: f.get('intervalMonths') ? Number(f.get('intervalMonths')) : null,
-            }});
-            toast('Plan creado');
+            const res = await api('/maintenance-plans', {
+                method: 'POST', body,
+                sync: { entity: 'maintenance_plan', op: 'upsert', id: localId, data: body },
+            });
+            if (!res.queued) toast('Plan creado');
             route();
         } catch (err) { banner(describeError(err)); }
     });
     $('#view').querySelectorAll('[data-del-plan]').forEach(btn => btn.addEventListener('click', async () => {
         if (!confirm('¿Desactivar el plan?')) return;
         try {
-            await api(`/maintenance-plans/${btn.dataset.delPlan}`, { method: 'DELETE' });
-            toast('Plan desactivado');
+            const res = await api(`/maintenance-plans/${btn.dataset.delPlan}`, {
+                method: 'DELETE',
+                sync: { entity: 'maintenance_plan', op: 'delete', id: btn.dataset.delPlan },
+            });
+            if (!res.queued) toast('Plan desactivado');
             route();
         } catch (err) { banner(describeError(err)); }
     }));
@@ -522,27 +665,36 @@ function bindPlanAndRecordForms(vehicleId) {
         const f = new FormData(recordForm);
         const labor = f.get('labor') ? Math.round(Number(f.get('labor')) * 100) : null;
         const parts = f.get('parts') ? Math.round(Number(f.get('parts')) * 100) : null;
+        const localId = uuidv7();
+        const body = {
+            id: localId,
+            vehicleId,
+            performedAt: localInput(f.get('performedAt')),
+            odometerM: f.get('odometerM') ? Number(f.get('odometerM')) : null,
+            maintenanceTypeId: f.get('maintenanceTypeId') || null,
+            planId: f.get('planId') || null,
+            laborCents: labor,
+            partsCents: parts,
+            totalCents: Math.round(Number(f.get('total')) * 100),
+            vendor: f.get('vendor') || null,
+        };
         try {
-            await api('/maintenance-records', { method: 'POST', body: {
-                vehicleId,
-                performedAt: localInput(f.get('performedAt')),
-                odometerM: f.get('odometerM') ? Number(f.get('odometerM')) : null,
-                maintenanceTypeId: f.get('maintenanceTypeId') || null,
-                planId: f.get('planId') || null,
-                laborCents: labor,
-                partsCents: parts,
-                totalCents: Math.round(Number(f.get('total')) * 100),
-                vendor: f.get('vendor') || null,
-            }});
-            toast('Servicio registrado');
+            const res = await api('/maintenance-records', {
+                method: 'POST', body,
+                sync: { entity: 'maintenance_record', op: 'upsert', id: localId, data: body },
+            });
+            if (!res.queued) toast('Servicio registrado');
             route();
         } catch (err) { banner(describeError(err)); }
     });
     $('#view').querySelectorAll('[data-del-record]').forEach(btn => btn.addEventListener('click', async () => {
         if (!confirm('¿Borrar el registro de servicio?')) return;
         try {
-            await api(`/maintenance-records/${btn.dataset.delRecord}`, { method: 'DELETE' });
-            toast('Servicio borrado');
+            const res = await api(`/maintenance-records/${btn.dataset.delRecord}`, {
+                method: 'DELETE',
+                sync: { entity: 'maintenance_record', op: 'delete', id: btn.dataset.delRecord },
+            });
+            if (!res.queued) toast('Servicio borrado');
             route();
         } catch (err) { banner(describeError(err)); }
     }));

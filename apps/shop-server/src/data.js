@@ -12,6 +12,7 @@ import { nowIso } from './db.js';
 import { mapRow, buildAssignments, plain } from './data-utils.js';
 import { withCatalogs } from './data-catalogs.js';
 import { withBook } from './data-book.js';
+import { withSync } from './data-sync.js';
 
 export function createStore(db) {
     const store = {};
@@ -384,10 +385,12 @@ export function createStore(db) {
         'SELECT COUNT(*) AS n FROM audit_event WHERE org_id = ?',
     ).get(String(orgId)).n);
 
-    // Catálogos (fuel_type, maintenance_type) y libro (combustible, gastos,
-    // mantenimiento). Métodos añadidos por composición; todos filtran org_id.
+    // Catálogos (fuel_type, maintenance_type), libro (combustible, gastos,
+    // mantenimiento) y sincronización (change_log, sync_operation). Métodos
+    // añadidos por composición; todos filtran org_id.
     withCatalogs(store, db);
     withBook(store, db);
+    withSync(store, db);
 
     store.db = db;
     return store;

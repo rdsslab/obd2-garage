@@ -34,7 +34,8 @@ export function loadConfig(env = process.env) {
         jwtTtlSeconds: int(env.JWT_TTL_SECONDS, 12 * 3600),
         allowRegistration: bool(env.ALLOW_REGISTRATION, !isProd),
         corsOrigins: list(env.CORS_ORIGINS),
-        maxBodyBytes: int(env.MAX_BODY_BYTES, 1024 * 1024),
+        // 5 MB: los lotes de sincronización admiten hasta 5 MB (docs §7.2).
+        maxBodyBytes: int(env.MAX_BODY_BYTES, 5 * 1024 * 1024),
         loginAttemptsPerMinute: int(env.LOGIN_ATTEMPTS_PER_MINUTE, 20),
     };
 

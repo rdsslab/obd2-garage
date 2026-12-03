@@ -49,6 +49,13 @@ a { color: var(--accent); text-decoration: none; }
   background: #e0e9ff; color: #1e40af; border-radius: 999px;
   padding: 2px 10px; font-size: 12px; font-weight: 700; text-transform: uppercase;
 }
+.sync-state {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; color: var(--ok);
+  border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px;
+}
+.sync-state::before { content: '●'; font-size: 10px; }
+.sync-state.offline { color: var(--bad); border-color: #fecaca; background: #fef2f2; }
 main { max-width: 1080px; margin: 0 auto; padding: 16px; }
 .banner {
   max-width: 1080px; margin: 12px auto 0; padding: 10px 14px; border-radius: var(--radius);

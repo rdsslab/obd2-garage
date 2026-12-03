@@ -618,13 +618,17 @@ detecta un salto o una versión incompatible, pide un snapshot completo.
 
 ### 7.5 Outbox local
 
-- Store `outbox` en IndexedDB: `op_id`, entidad, payload, estado, intentos,
-  próximo intento.
-- Reintento exponencial (2 s, 10 s, 1 min, 5 min, 15 min) con jitter.
+- Motor puro en `@obd2/shop-core` (`createSyncEngine`): la cola vive en un
+  adaptador de almacenamiento inyectable. La PWA de taller usa localStorage
+  (clave `shop.sync.<org>`); IndexedDB queda para el pull y la caché de
+  lectura. La PWA personal ya tenía su cola (`packages/ui/src/outbox.js`).
+- Cada op lleva `op_id` (UUID v7), entidad, `op` (upsert/delete), `id` del
+  cliente, `data` y `base_rev` cuando la entidad la exige.
+- Reintento exponencial (2 s, 10 s, 1 min, 5 min, 15 min) con jitter ≤ 20 %;
+  un fallo de red no intenta el resto de lotes (el orden importa).
 - Al recuperar red o volver a primer plano, se vacía la cola.
-- Service Worker puede usar Background Sync cuando el navegador lo soporte;
-  si no, se sincroniza al abrir la app.
-- La UI muestra “sin conexión”, “N cambios pendientes” y errores de conflicto.
+- La UI muestra «Sin conexión», «N pendientes» y avisos de conflicto;
+  los conflictos se resuelven recargando del servidor (gana el servidor).
 
 ### 7.6 Emparejamiento
 
@@ -1015,13 +1019,26 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   costos aplicada en el servidor (`canMutateCost`: autor o admin/owner),
   recálculo de planes al registrar servicios, línea de tiempo y métricas.
 - [ ] Portar el módulo de datos a la app `obd2-garage` de OpenFusionAPI.
-- [ ] Sincronización push/pull, tombstones e idempotencia.
+- [x] Sincronización (esquema v3): `change_log` con `seq` por organización y
+  `sync_operation` para idempotencia. `POST /sync/push` (lotes ≤ 500 ops),
+  `GET /sync/pull` (orden por seq, tombstones incluidos) y `GET /sync/status`.
+  Conflictos: `rev` exigido en vehicle/customer/plan; costos append-only
+  (si el mismo id difiere, gana el servidor y se informa). Las mutaciones
+  REST también alimentan `change_log`, así que REST y sync comparten el
+  historial de replicación. `/sync/snapshot` queda pendiente.
 - [x] Shell de la PWA de taller **servido por el propio `apps/shop-server`**
   (decisión: nunca en GitHub Pages): login, selector de organización,
   vehículos, ficha con línea de tiempo/métricas/combustible/gastos/
   mantenimiento, ajustes con ubicaciones y miembros. Instalable (manifest +
-  service worker que cachea solo el shell); sin datos offline todavía.
-- [ ] PWA de taller offline con IndexedDB y outbox.
+  service worker que cachea solo el shell).
+- [x] Motor local-first en `@obd2/shop-core` (`createSyncEngine`): cola con
+  `op_id` idempotente, lotes por tamaño (5 MB) y contador, reintentos con
+  retroceso 2 s…15 min + jitter y cursor persistente.
+- [x] PWA de taller offline (primer corte): altas y borrados de vehículos,
+  costos y planes se encolan sin red con indicador «Sin conexión / N
+  pendientes / Sincronizado» y se envían solos al volver la conexión
+  (probado en Chromium real). Las lecturas todavía requieren red.
+- [ ] Caché de lectura en IndexedDB + aplicación del `pull` a stores locales.
 - [ ] Emparejamiento por código/QR.
 
 ### Fase 4 — Taller completo

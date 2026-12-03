@@ -15,6 +15,11 @@ export {
 } from './validate.js';
 
 export {
+    RETRY_DELAYS_MS, SYNC_OPS, MAX_BATCH_BYTES_DEFAULT, BATCH_SIZE_DEFAULT,
+    localStorageAdapter, retryDelayMs, createSyncEngine,
+} from './sync.js';
+
+export {
     ORG_PLANS, VEHICLE_STATUSES, UNIT_SYSTEMS, MEMBER_ROLES,
     MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH,
     MAINTENANCE_CATEGORIES,

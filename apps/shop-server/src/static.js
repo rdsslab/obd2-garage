@@ -23,15 +23,32 @@ const MIME = {
     '.woff2': 'font/woff2',
 };
 
-export function createStatic({ root, log = () => {} }) {
+export function createStatic({ root, mounts = [], log = () => {} }) {
     const rootDir = path.resolve(root);
+    const mounted = mounts.map(({ prefix, dir }) => ({
+        prefix: `/${prefix.replace(/^\/+|\/+$/g, '')}/`,
+        dir: path.resolve(dir),
+    })).filter(m => m.prefix !== '//');
 
-    const safePath = (urlPath) => {
+    /** Resuelve una URL a un archivo dentro de una raíz, sin escapes. */
+    const resolveIn = (baseDir, urlPath) => {
         const relative = decodeURIComponent(urlPath)
             .replace(/^\/+/, '')
             .split('/')
             .filter(segment => segment && segment !== '.' && segment !== '..');
-        return path.join(rootDir, ...relative);
+        return path.join(baseDir, ...relative);
+    };
+
+    const safePath = (urlPath) => resolveIn(rootDir, urlPath);
+
+    /** ¿A qué raíz pertenece la URL? `null` si a ninguna montura. */
+    const mountFor = (pathname) => {
+        for (const m of mounted) {
+            if (pathname.startsWith(m.prefix)) {
+                return { dir: m.dir, relative: pathname.slice(m.prefix.length - 1) };
+            }
+        }
+        return null;
     };
 
     const send = (res, status, body, headers = {}) => {
@@ -46,6 +63,29 @@ export function createStatic({ root, log = () => {} }) {
         const pathname = url.pathname;
         if (pathname.startsWith('/api/')) return false;
         if (pathname === '/health') return false; // reservado a la API
+
+        // Monturas de módulos compartidos (p. ej. /vendor/shop-core/).
+        const mount = mountFor(pathname);
+        if (mount) {
+            const file = resolveIn(mount.dir, mount.relative);
+            const ext = path.extname(file).toLowerCase();
+            if (!ext || !MIME[ext]) {
+                send(res, 404, 'Tipo de archivo no permitido', { 'Content-Type': 'text/plain; charset=utf-8' });
+                return true;
+            }
+            try {
+                const info = await stat(file);
+                if (!info.isFile()) throw new Error('no archivo');
+                send(res, 200, await readFile(file), {
+                    'Content-Type': MIME[ext],
+                    'Cache-Control': 'no-cache',
+                    'X-Content-Type-Options': 'nosniff',
+                });
+            } catch {
+                send(res, 404, 'No encontrado', { 'Content-Type': 'text/plain; charset=utf-8' });
+            }
+            return true;
+        }
 
         const ext = path.extname(pathname).toLowerCase();
         const target = ext ? safePath(pathname) : path.join(rootDir, 'index.html');
