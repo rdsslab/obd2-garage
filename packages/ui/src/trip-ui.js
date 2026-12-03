@@ -9,6 +9,13 @@
 import { TripRecorder, attachTripRecorder, tripToCSV, tripIdFor } from '@obdii/core';
 import { IdbTripStore } from './trip-store.js';
 import { getLang, onLang, t } from './i18n.js';
+import { AnomalyMonitor } from './anomaly.js';
+import { MinuteAggregator } from './sampling.js';
+import { rotationReason, shouldRotate } from './recording-policy.js';
+import {
+    DAY_MS, RETENTION_DEFAULTS, extendRetention, loadRetention, oldestTime,
+    retentionStatus, saveRetention,
+} from './retention.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,21 +59,50 @@ export class ServerTrips {
     async download(id) { download(this.client.tripCsvUrl(id), `${id}.csv`); }
     remove(id, pin) { return this.client.tripDelete(id, pin); }
     usage() { return null; }
+    // El servidor conserva todo: no hay retención automática que aplicar.
+    async prune() { return { trips: 0, minutes: 0, snapshots: 0 }; }
+    async oldest() { return null; }
+    observe() {}
+    observeDtcs() {}
+    observeLink() {}
 }
 
 // ── Browser backend (IndexedDB) ───────────────────────────────
 export class LocalTrips {
-    constructor(client, alerts) {
+    constructor(client, alerts, {
+        getVehicle = () => null, onAnomaly = () => {}, onRotate = () => {},
+        retention = null,
+    } = {}) {
         this.kind = 'local';
         this.store = new IdbTripStore();
         this.gps = typeof window !== 'undefined' && window.isSecureContext && 'geolocation' in navigator;
         this.buffer = [];
         this.id = null;
         this.watchId = null;
+        this.profileId = null;
+        this.blockStartedAt = null;
+        this.blockSamples = 0;
+        this.lastStart = null;
+        this.rotating = false;
         this.onStatus = () => {};
-        this.recorder = new TripRecorder({ sink: (rec) => this.buffer.push(rec) });
+        this.getVehicle = getVehicle;
+        this.onAnomaly = onAnomaly;
+        this.onRotate = onRotate;
+        this.retention = retention || loadRetention();
+        this.aggregator = new MinuteAggregator();
+        this.anomaly = new AnomalyMonitor({ sink: (a) => this._saveAnomaly(a) });
+        this.recorder = new TripRecorder({
+            sink: (rec) => {
+                this.buffer.push(rec);
+                this.aggregator.add(rec);
+                if (rec.k === 's') this.blockSamples++;
+            },
+        });
         attachTripRecorder(this.recorder, { session: client, alerts: alerts?.engine });
         this.client = client;
+        // Las anomalías se evalúan sobre la muestra viva, no sobre el registro
+        // compacto, para tener los nombres y unidades de cada sensor.
+        client?.on?.('live', (sample) => this.observe(sample));
         // Flush on the way out: the page may be closed or frozen at any moment.
         const flushNow = () => { this.flush().catch(() => {}); };
         window.addEventListener('pagehide', flushNow);
@@ -77,10 +113,16 @@ export class LocalTrips {
 
     async start({ rate, gps, coords, meta }) {
         if (this.recorder.recording) throw new Error(t('rec.already'));
+        this.lastStart = { rate, gps, coords, meta };
+        this.profileId = this.getVehicle?.()?.id || null;
         this.recorder.rate = rate === '1s' ? '1s' : 'all';
         this.recorder.includeCoords = !!(gps && coords);
         this.id = tripIdFor();
         this.recorder.start({ origen: 'este dispositivo', ...meta, gps: gps && this.gps ? 'sí' : 'no' });
+        this.blockStartedAt = this.recorder.startedAt;
+        this.blockSamples = 0;
+        this.aggregator.reset();
+        this.anomaly.resetPending();
         await this.store.create(this.id, { startedAt: this.recorder.startedAt, meta, rate: this.recorder.rate });
         await this.flush();
         if (gps && this.gps) {
@@ -115,7 +157,13 @@ export class LocalTrips {
         this.watchId = null;
     }
 
-    async flush() {
+    _shouldRotate() {
+        return shouldRotate({
+            startedAt: this.blockStartedAt, samples: this.blockSamples, now: Date.now(),
+        });
+    }
+
+    async flush({ finishing = false } = {}) {
         if (!this.id) return;
         const recs = this.buffer.splice(0);
         const s = this.recorder.status();
@@ -124,22 +172,105 @@ export class LocalTrips {
                 samples: s.samples, events: s.events, gpsSamples: s.gpsSamples, durationS: s.durationS, speedSpikes: s.speedSpikes,
                 ...(this.recorder.recording ? {} : { complete: true }),
             });
+            const minutes = finishing ? this.aggregator.finish() : this.aggregator.drain();
+            if (minutes.length) await this.store.appendMinutes(this.id, this.profileId, minutes);
         } catch (err) {
             this.buffer.unshift(...recs);        // retry on the next flush
             throw err;
         }
+        if (!finishing && !this.rotating && this._shouldRotate()) {
+            this._rotate().catch(() => {});
+        }
     }
 
-    async stop() {
+    /** Cierra el bloque actual y abre uno nuevo con el mismo vehículo/ajustes. */
+    async _rotate() {
+        if (this.rotating || !this.recorder.recording) return null;
+        this.rotating = true;
+        try {
+            const reason = rotationReason({
+                startedAt: this.blockStartedAt, samples: this.blockSamples, now: Date.now(),
+            });
+            const finished = await this.stop({ rotating: true });
+            const meta = { ...(this.lastStart?.meta || {}), continuacion: finished?.id || '' };
+            await this.start({ ...this.lastStart, meta });
+            const current = this.id;
+            this.onRotate?.({ reason, finished, current });
+            return { reason, finished, current };
+        } finally {
+            this.rotating = false;
+        }
+    }
+
+    async stop({ rotating = false } = {}) {
         if (!this.recorder.recording) return null;
         clearInterval(this.timer);
         this._stopGps();
         const summary = this.recorder.stop();
-        await this.flush();
+        await this.flush({ finishing: true });
         const id = this.id;
         this.id = null;
+        this.blockStartedAt = null;
+        this.blockSamples = 0;
+        if (!rotating) {
+            this.profileId = null;
+            this.aggregator.reset();
+            this.anomaly.resetPending();
+        }
         this.onStatus(this.status);
         return { id, ...summary };
+    }
+
+    /** Evalúa las reglas de anomalía sobre una muestra viva. */
+    observe(sample) {
+        if (!this.recorder.recording || !sample) return;
+        this.anomaly.sample(sample);
+    }
+
+    observeDtcs(result) {
+        if (this.recorder.recording) this.anomaly.dtcs(result);
+    }
+
+    observeLink(ok) {
+        if (this.recorder.recording) this.anomaly.link(ok);
+    }
+
+    _saveAnomaly(anomaly) {
+        const profileId = this.profileId || this.getVehicle?.()?.id || null;
+        if (!profileId) return null;
+        const { snapshot, ...rest } = anomaly;
+        try { this.onAnomaly({ ...rest, profileId }); } catch { /* la UI no debe romper la detección */ }
+        if (Array.isArray(snapshot) && snapshot.length) {
+            this.store.saveAnomalySnapshot(anomaly.id, profileId, anomaly.createdAt, snapshot)
+                .catch(() => { /* sin cuota: la anomalía ya quedó guardada */ });
+        }
+        return anomaly;
+    }
+
+    async prune(retention = this.retention) {
+        const now = Date.now();
+        const windowDays = retention?.windowDays ?? RETENTION_DEFAULTS.windowDays;
+        const aggregateDays = retention?.aggregateDays ?? RETENTION_DEFAULTS.aggregateDays;
+        const dtcDays = retention?.dtcDays ?? RETENTION_DEFAULTS.dtcDays;
+        const removed = { trips: 0, minutes: 0, snapshots: 0 };
+        const cutoff = now - windowDays * DAY_MS;
+        const list = await this.store.list();
+        for (const trip of list) {
+            if (trip.id === this.id) continue;
+            const started = Number(trip.startedAt);
+            if (Number.isFinite(started) && started > 0 && started < cutoff) {
+                await this.store.remove(trip.id);
+                removed.trips++;
+            }
+        }
+        removed.minutes = await this.store.pruneMinutes(now - aggregateDays * DAY_MS);
+        removed.snapshots = await this.store.pruneAnomalySnapshots(now - dtcDays * DAY_MS);
+        return removed;
+    }
+
+    async oldest() {
+        const list = await this.store.list();
+        return oldestTime(list.filter(t => t.id !== this.id), t => t.startedAt);
     }
 
     list() { return this.store.list(); }
@@ -162,7 +293,10 @@ export class LocalTrips {
 }
 
 // ── UI ────────────────────────────────────────────────────────
-export function startTrips(client, { toast, onLog, getState, alerts, getVehicle = () => null, onTripStart = () => {} } = {}) {
+export function startTrips(client, {
+    toast, onLog, getState, alerts, getVehicle = () => null,
+    onTripStart = () => {}, onAnomaly = () => {},
+} = {}) {
     const server = !!client.capabilities?.serverTrips;
     if (!server && !IdbTripStore.supported()) {
         $('tripUnsupported').hidden = false;
@@ -170,7 +304,33 @@ export function startTrips(client, { toast, onLog, getState, alerts, getVehicle 
         $('liveRec').hidden = true;
         return null;
     }
-    const backend = server ? new ServerTrips(client) : new LocalTrips(client, alerts);
+    const retentionStorage = typeof localStorage !== 'undefined' ? localStorage : null;
+    let retention = server ? null : loadRetention(retentionStorage);
+    let lastPrune = 0;
+    const backend = server ? new ServerTrips(client) : new LocalTrips(client, alerts, {
+        getVehicle, retention,
+        onAnomaly: (anomaly) => {
+            onAnomaly(anomaly);
+            toast?.(t('anomaly.toast', { msg: anomaly.message }));
+            onLog?.({
+                level: anomaly.severity === 'critical' ? 'error' : 'warn',
+                msg: anomaly.message, t: anomaly.createdAt,
+            });
+        },
+        onRotate: ({ reason, finished, current }) => {
+            onTripStart?.(current);
+            onLog?.({
+                level: 'info',
+                msg: t('rec.logBlock', {
+                    id: current, n: finished?.samples ?? 0,
+                    why: t(reason === 'samples' ? 'rec.blockSamples' : 'rec.blockTime'),
+                }),
+                t: Date.now(),
+            });
+            toast?.(t('rec.blockSaved', { n: finished?.samples ?? 0 }));
+            refresh();
+        },
+    });
 
     let prefs = { rate: 'all', gps: true, coords: false };
     try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem('obd.trip') || '{}') }; } catch { /* ignore */ }
@@ -188,6 +348,56 @@ export function startTrips(client, { toast, onLog, getState, alerts, getVehicle 
             : t('rec.whereLocal', { s: FLUSH_MS / 1000 }) + (backend.gps ? '' : t('rec.whereNoGps'));
     };
     tripWhere();
+
+    // ── Retención local ───────────────────────────────────────
+    function renderRetention(oldest = null) {
+        const info = $('retentionInfo');
+        const btn = $('retentionExtend');
+        if (!info) return;
+        if (server) {
+            info.className = 'muted';
+            info.textContent = t('rec.retentionServer');
+            if (btn) btn.hidden = true;
+            return;
+        }
+        if (btn) {
+            btn.hidden = false;
+            btn.textContent = t('rec.retentionExtend', {
+                days: retention?.extensionDays ?? RETENTION_DEFAULTS.extensionDays,
+            });
+        }
+        const days = retention?.windowDays ?? RETENTION_DEFAULTS.windowDays;
+        const status = retentionStatus({
+            oldestAt: oldest, now: Date.now(),
+            windowDays: days, warnDays: retention?.warnDays ?? RETENTION_DEFAULTS.warnDays,
+        });
+        info.className = 'muted';
+        if (status.level === 'empty') {
+            info.textContent = t('rec.retentionEmpty', { days });
+        } else if (status.level === 'ok') {
+            info.textContent = t('rec.retentionOk', { days, left: status.daysLeft });
+        } else if (status.level === 'soon') {
+            info.className = 'retention-warn';
+            info.textContent = t('rec.retentionSoon', { days, left: status.daysLeft });
+        } else if (status.level === 'last') {
+            info.className = 'retention-warn';
+            info.textContent = t('rec.retentionLast', { days });
+        } else {
+            info.className = 'retention-warn';
+            info.textContent = t('rec.retentionExpired', { days });
+        }
+    }
+
+    $('retentionExtend')?.addEventListener('click', async () => {
+        if (server || !retention) return;
+        const before = retention.windowDays;
+        retention = saveRetention(retentionStorage, extendRetention(retention));
+        if (backend.kind === 'local') backend.retention = retention;
+        toast?.(t('rec.retentionExtended', {
+            days: retention.windowDays - before, total: retention.windowDays,
+        }));
+        await refresh();
+    });
 
     let tick = null;
     function render(st = backend.status) {
@@ -250,9 +460,14 @@ export function startTrips(client, { toast, onLog, getState, alerts, getVehicle 
     $('liveRec').onclick = toggle;
 
     async function refresh() {
+        if (!server && Date.now() - lastPrune > 6 * 60 * 60 * 1000) {
+            lastPrune = Date.now();
+            try { await backend.prune(retention); } catch { /* sin IndexedDB o sin cuota */ }
+        }
         let list = [];
         try { list = await backend.list(); } catch (err) { $('tripList').innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
         const cur = backend.status?.id;
+        renderRetention(oldestTime(list.filter(t => t.id !== cur), t => t.startedAt));
         const en = getLang() === 'en';
         $('tripList').innerHTML = list.length ? list.map(trip => {
             const live = trip.id === cur && backend.status?.recording;
@@ -304,5 +519,9 @@ export function startTrips(client, { toast, onLog, getState, alerts, getVehicle 
     onLang(() => { tripWhere(); render(); refresh(); });
     render();
     refresh();
-    return { backend, refresh, restart };
+    return {
+        backend, refresh, restart,
+        observeDtcs: (result) => backend.observeDtcs?.(result),
+        observeLink: (ok) => backend.observeLink?.(ok),
+    };
 }

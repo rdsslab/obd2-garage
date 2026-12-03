@@ -75,7 +75,7 @@ export function emptyFuelState() {
         currency: DEFAULT_SETTINGS.currency,
         settings: clone(DEFAULT_SETTINGS),
         activeProfileId: null,
-        profiles: [], odometer: [], fuel: [], expenses: [], dtc: [], ecu: [], trips: [], maintenance: [],
+        profiles: [], odometer: [], fuel: [], expenses: [], dtc: [], ecu: [], trips: [], maintenance: [], anomalies: [],
         catalogs: {
             fuelTypes: clone(DEFAULT_FUEL_TYPES),
             maintenanceTypes: clone(DEFAULT_MAINTENANCE_TYPES),
@@ -207,6 +207,18 @@ const normalizeEcu = (e = {}) => ({
     })),
 });
 
+/** Anomalía detectada mientras se conduce (disparadores de la fase 2). */
+const normalizeAnomaly = (e = {}) => ({
+    id: String(e.id || newId('anom')),
+    profileId: String(e.profileId || ''),
+    rule: text(e.rule, 40) || 'other',
+    severity: ['info', 'warning', 'high', 'critical'].includes(e.severity) ? e.severity : 'warning',
+    message: text(e.message, 240),
+    value: e.value == null || e.value === '' ? null
+        : (Number.isFinite(Number(e.value)) ? Number(e.value) : text(e.value, 40)),
+    createdAt: Number(e.createdAt) || Date.now(),
+});
+
 /** Enlace entre una grabación (local o del servidor) y el vehículo activo. */
 const normalizeTripLink = (e = {}) => ({
     id: String(e.id || newId('lnk')),
@@ -264,6 +276,7 @@ function sanitize(input) {
         ecu: (Array.isArray(raw.ecu) ? raw.ecu : []).map(normalizeEcu),
         trips: (Array.isArray(raw.trips) ? raw.trips : []).map(normalizeTripLink),
         maintenance: (Array.isArray(raw.maintenance) ? raw.maintenance : []).map(normalizeMaintenance),
+        anomalies: (Array.isArray(raw.anomalies) ? raw.anomalies : []).map(normalizeAnomaly),
         catalogs: { fuelTypes, maintenanceTypes },
     };
 }
@@ -458,6 +471,7 @@ export class FuelStore {
             s.ecu = s.ecu.filter(e => e.profileId !== id);
             s.trips = s.trips.filter(e => e.profileId !== id);
             s.maintenance = (s.maintenance || []).filter(e => e.profileId !== id);
+            s.anomalies = (s.anomalies || []).filter(e => e.profileId !== id);
             if (s.activeProfileId === id) s.activeProfileId = s.profiles[0]?.id || null;
         });
     }
@@ -572,6 +586,52 @@ export class FuelStore {
             for (const old of mine.slice(50)) s.ecu = s.ecu.filter(e => e.id !== old.id);
         });
         return clean;
+    }
+
+    // ── Anomalías detectadas ───────────────────────────────────
+    anomalyLogs(profileId) {
+        return (this.read().anomalies || [])
+            .filter(e => !profileId || e.profileId === profileId)
+            .sort((a, b) => b.createdAt - a.createdAt);
+    }
+
+    saveAnomaly(entry) {
+        if (!entry?.profileId) return null;
+        const clean = normalizeAnomaly(entry);
+        this.update(s => {
+            s.anomalies = Array.isArray(s.anomalies) ? s.anomalies : [];
+            const i = s.anomalies.findIndex(e => e.id === clean.id);
+            if (i >= 0) s.anomalies[i] = clean; else s.anomalies.push(clean);
+            const mine = s.anomalies.filter(e => e.profileId === clean.profileId)
+                .sort((a, b) => b.createdAt - a.createdAt);
+            for (const old of mine.slice(500)) s.anomalies = s.anomalies.filter(e => e.id !== old.id);
+        });
+        return clean;
+    }
+
+    deleteAnomaly(id) {
+        return this.update(s => { s.anomalies = (s.anomalies || []).filter(e => e.id !== id); });
+    }
+
+    /**
+     * Retención local: los DTC/anomalías se conservan 12 meses por defecto.
+     * Devuelve cuántos registros se borraron de cada tipo.
+     */
+    pruneOldData({ now = Date.now(), dtcDays = 365, anomalyDays = 365 } = {}) {
+        const removed = { dtc: 0, anomalies: 0 };
+        const dtcCutoff = now - dtcDays * 86_400_000;
+        const anomalyCutoff = now - anomalyDays * 86_400_000;
+        this.update(s => {
+            const dtc = Array.isArray(s.dtc) ? s.dtc : [];
+            const keptDtc = dtc.filter(e => Number(e.createdAt) >= dtcCutoff);
+            removed.dtc = dtc.length - keptDtc.length;
+            s.dtc = keptDtc;
+            const anomalies = Array.isArray(s.anomalies) ? s.anomalies : [];
+            const keptAnomalies = anomalies.filter(e => Number(e.createdAt) >= anomalyCutoff);
+            removed.anomalies = anomalies.length - keptAnomalies.length;
+            s.anomalies = keptAnomalies;
+        });
+        return removed;
     }
 
     tripLinks(profileId) {

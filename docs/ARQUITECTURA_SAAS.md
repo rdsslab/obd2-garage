@@ -459,7 +459,7 @@ la PWA de taller y la API. Los reportes declaran la unidad usada.
 | Dato | PWA personal | PWA taller |
 |---|---|---|
 | Muestras crudas (~1 s) | 15 días, +15 por confirmación (ilimitado) | Sin límite |
-| Agregados de 1 minuto | 12 meses (propuesta) | Sin límite |
+| Agregados de 1 minuto | 12 meses | Sin límite |
 | DTC / anomalías | 12 meses | Sin límite |
 | Buffer crudo de anomalía | 60 min antes + 60 min después, 12 meses | Sin límite |
 | Grabaciones | 15 días (prorrogable) | Sin límite |
@@ -505,6 +505,29 @@ la PWA de taller y la API. Los reportes declaran la unidad usada.
   activo.
 - Una anomalía crítica genera notificación inmediata en la PWA del taller y
   correo si el taller lo configuró.
+
+### 6.4 Decisión sobre la retención personal
+
+Revisión de la fase 2: **no conviene subir los 15 días por defecto**. La PWA
+personal es local-first y el límite real es la cuota de IndexedDB del navegador
+(en móviles suele quedar entre unos cientos de MB y ~2 GB, compartida con el
+resto del sitio). Una hora de muestras a ~1 s con todos los sensores ronda
+1–3 MB; subir la ventana a 30–60 días multiplica ese consumo y aumenta el
+riesgo de que el navegador desaloje datos o de que el usuario no pueda guardar
+grabaciones nuevas.
+
+Decisión:
+
+- Mantener **15 días** de muestras y grabaciones crudas por defecto.
+- Ofrecer **prórrogas de +15 días** sin tope, siempre con aviso a los 3 días y
+  al día anterior; el usuario que necesita conservar más lo pide explícitamente
+  y asume el espacio.
+- Conservar **12 meses** los agregados de 1 minuto, DTC y anomalías; ocupan
+  mucho menos y son los que aportan valor histórico y de mantenimiento.
+- Guardar la foto cruda de 60 minutos solo cuando se dispara una anomalía, no
+  de forma continua.
+- Si en el futuro se sube el valor por defecto, hacerlo solo tras medir cuota
+  real en Android/iOS y ofrecer exportación/archivo antes de ampliar.
 
 ---
 
@@ -938,16 +961,17 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 - [x] Planes de mantenimiento por km y meses, con recordatorios in-app.
 - [x] Migración de datos actuales con respaldo previo.
 - [x] Exportación JSON y reporte HTML.
-- [ ] Importación JSON (pendiente).
+- [x] Importación JSON (vehículo y respaldo completo, idempotente).
+- [x] Respaldo completo del dispositivo en un solo JSON.
 
-### Fase 2 — Retención y diagnóstico personal
+### Fase 2 — Retención y diagnóstico personal (completada)
 
-- Muestreo 1 s + agregados de 1 min.
-- Grabaciones por bloques de 5–10 min / 2.000 muestras.
-- Buffer de anomalía de 60 min y disparadores.
-- Retención 15 días + prórrogas con aviso.
-- DTC/anomalías 12 meses.
-- Cola local y preparación para emparejamiento.
+- [x] Muestreo 1 s + agregados de 1 min.
+- [x] Grabaciones por bloques de 5–10 min / 2.000 muestras, con continuación automática.
+- [x] Buffer de anomalía de 60 min y disparadores v1.
+- [x] Retención 15 días + prórrogas de 15 días con aviso a 3 días y al día anterior.
+- [x] DTC/anomalías y agregados 12 meses.
+- [x] Cola local (`outbox`) y preparación para emparejamiento.
 
 ### Fase 3 — Servidor y PWA de taller
 

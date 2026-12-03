@@ -484,6 +484,50 @@ const DICT = {
     'log.alert': ['ALERTA {sev}: {t}. {m}', 'ALERT {sev}: {t}. {m}'],
     'alert.ack': ['Entendido', 'Got it'],
     'toast.ok': ['Aceptar', 'OK'],
+
+    // import / backup
+    'profile.exportBackup': ['Respaldo completo', 'Full backup'],
+    'profile.backupDone': ['Respaldo completo descargado', 'Full backup downloaded'],
+    'import.title': ['Importar datos', 'Import data'],
+    'import.hint': ['Restaura un JSON descargado desde esta app: el informe de un vehículo o el respaldo completo. Los registros repetidos se omiten, así que puedes importar el mismo archivo más de una vez. Las grabaciones de sensores no se incluyen.', 'Restore a JSON downloaded from this app: a single-vehicle report or the full backup. Duplicate records are skipped, so the same file can be imported more than once. Sensor recordings are not included.'],
+    'import.choose': ['Elegir archivo JSON', 'Choose JSON file'],
+    'import.reading': ['Leyendo el archivo…', 'Reading the file…'],
+    'import.done': ['Nuevos: {profiles} · existentes: {merged} · tanqueos: {refuels} · gastos: {expenses} · mantenimientos: {maintenance} · omitidos: {skipped}', 'New: {profiles} · existing: {merged} · refuels: {refuels} · expenses: {expenses} · maintenance: {maintenance} · skipped: {skipped}'],
+    'import.ok': ['Importación lista: {n} vehículo(s)', 'Import complete: {n} vehicle(s)'],
+
+    // anomaly rules and labels
+    'anomaly.rule': ['Regla', 'Rule'],
+    'anomaly.severity': ['Gravedad', 'Severity'],
+    'anomaly.message': ['Mensaje', 'Message'],
+    'anomaly.toast': ['Anomalía: {msg}', 'Anomaly: {msg}'],
+    'anomaly.rule.dtc': ['Códigos de error', 'Diagnostic codes'],
+    'anomaly.rule.mil': ['Luz de check engine', 'Check engine light'],
+    'anomaly.rule.coolant': ['Sobrecalentamiento', 'Overheating'],
+    'anomaly.rule.voltageOff': ['Batería baja', 'Low battery'],
+    'anomaly.rule.voltageOn': ['Falta de carga', 'No charging'],
+    'anomaly.rule.fuelTrim': ['Mezcla fuera de rango', 'Fuel trim out of range'],
+    'anomaly.rule.rpm': ['Exceso de RPM', 'Over-revving'],
+    'anomaly.rule.linkLost': ['Pérdida de comunicación', 'Communication lost'],
+    'anomaly.rule.other': ['Otra anomalía', 'Other anomaly'],
+    'anomaly.severity.info': ['informativa', 'informational'],
+    'anomaly.severity.warning': ['advertencia', 'warning'],
+    'anomaly.severity.high': ['alta', 'high'],
+    'anomaly.severity.critical': ['crítica', 'critical'],
+    'export.anomalies': ['Anomalías detectadas', 'Detected anomalies'],
+
+    // recording retention
+    'rec.retentionExtend': ['Conservar {days} días más', 'Keep {days} more days'],
+    'rec.retentionServer': ['El servidor conserva las grabaciones sin límite automático.', 'The server keeps recordings with no automatic limit.'],
+    'rec.retentionEmpty': ['Sin grabaciones todavía. Se conservarán {days} días.', 'No recordings yet. They will be kept for {days} days.'],
+    'rec.retentionOk': ['Retención: {days} días. El registro más antiguo se borrará en {left} días.', 'Retention: {days} days. The oldest recording will be deleted in {left} days.'],
+    'rec.retentionSoon': ['Aviso: quedan {left} días de retención ({days} días configurados).', 'Notice: {left} days of retention left ({days} days configured).'],
+    'rec.retentionLast': ['Último día antes de borrar las grabaciones más antiguas (retención de {days} días).', 'Last day before the oldest recordings are deleted ({days}-day retention).'],
+    'rec.retentionExpired': ['Hay grabaciones fuera de la retención de {days} días; se borrarán al actualizar.', 'Some recordings are older than the {days}-day retention and will be deleted on refresh.'],
+    'rec.retentionExtended': ['Retención ampliada {days} días (total {total}).', 'Retention extended by {days} days (total {total}).'],
+    'rec.blockSaved': ['Bloque guardado: {n} muestras', 'Block saved: {n} samples'],
+    'rec.blockSamples': ['por muestras', 'sample limit'],
+    'rec.blockTime': ['por tiempo', 'time limit'],
+    'rec.logBlock': ['Bloque cerrado {id} ({n} muestras, {why}); continúa en una grabación nueva', 'Block closed {id} ({n} samples, {why}); continuing in a new recording'],
 };
 
 export const getLang = () => lang;

@@ -36,6 +36,38 @@ const defaultFetchText = async (url) => {
     return r.text();
 };
 
+/**
+ * Respaldo completo del dispositivo (todos los vehículos) en un solo JSON.
+ * No incluye las grabaciones de sensores: viven en IndexedDB y se descargan
+ * aparte como CSV.
+ */
+export function buildBackup(store) {
+    const state = store.read();
+    const data = {
+        type: 'obdii-garage-backup',
+        version: state.version,
+        exportedAt: new Date().toISOString(),
+        currency: state.currency,
+        settings: state.settings,
+        catalogs: state.catalogs,
+        activeProfileId: state.activeProfileId,
+        profiles: state.profiles,
+        odometer: state.odometer,
+        fuel: state.fuel,
+        expenses: state.expenses,
+        maintenance: state.maintenance,
+        dtc: state.dtc,
+        ecu: state.ecu,
+        anomalies: state.anomalies || [],
+    };
+    const stamp = new Date().toISOString().slice(0, 10);
+    return {
+        data,
+        json: JSON.stringify(data, null, 2),
+        filenameBase: `obdii_respaldo_${stamp}`,
+    };
+}
+
 /** Construye los datos, el JSON y el HTML de un vehículo. */
 export async function buildVehicleReport({ store, profileId, client = null, trips = null, fetchText = null } = {}) {
     const profile = store.profile(profileId) || null;
@@ -53,6 +85,7 @@ export async function buildVehicleReport({ store, profileId, client = null, trip
     const currentKm = latestEffectiveKm(profile, refuels, manualKm, maintenance);
     const dtcHistory = store.dtcLogs(profileId);
     const ecuHistory = store.ecuLogs(profileId);
+    const anomalies = store.anomalyLogs(profileId);
     const links = new Map(store.tripLinks(profileId).map(l => [l.tripId, l]));
     const notes = [];
 
@@ -96,7 +129,7 @@ export async function buildVehicleReport({ store, profileId, client = null, trip
     const generatedAt = new Date().toISOString();
     const data = {
         type: 'obdii-vehicle-export',
-        version: 2,
+        version: 3,
         generatedAt,
         currency,
         settings,
@@ -110,6 +143,7 @@ export async function buildVehicleReport({ store, profileId, client = null, trip
         maintenance,
         dtcHistory,
         ecuHistory,
+        anomalies,
         recordings: { local, server },
         notes,
     };
@@ -221,6 +255,13 @@ function renderHtml(data) {
         when(e), i18nOr(`expense.category.${e.category}`, e.category || '—'),
         money(e.amount), e.vendor || '—', e.notes || '—',
     ]);
+    const anomalyRows = (data.anomalies || []).map(e => [
+        new Date(e.createdAt).toLocaleString(),
+        i18nOr(`anomaly.rule.${e.rule}`, e.rule || '—'),
+        i18nOr(`anomaly.severity.${e.severity}`, e.severity || '—'),
+        e.value == null ? '—' : String(e.value),
+        e.message || '—',
+    ]);
     const ecu = data.ecuHistory[0];
     const ecuRows = (ecu?.entries || []).map(e => [e.name, e.text || (e.empty ? t('ecu.notProgrammed') : '—'), e.hex || '—']);
     const recRows = (list) => list.map(tr => [
@@ -255,6 +296,7 @@ ${section(label('fuel.list'), table([label('common.date'), label('common.km'), l
 ${section(label('expense.title'), table([label('common.date'), label('expense.category'), label('expense.amount'), label('expense.vendor'), label('common.notes')], expenseRows))}
 ${section(label('maint.title'), table([label('common.date'), label('maint.type'), label('common.km'), label('maint.interval'), label('maint.months'), label('maint.dueKm'), label('maint.dueAt'), label('maint.status'), label('maint.totalCost'), label('maint.alert'), label('common.notes')], maintRows))}
 ${section(label('export.dtcs'), data.dtcHistory.length ? data.dtcHistory.map(dtcTable).join('') : `<p class="empty">${esc(t('export.noData'))}</p>`)}
+${section(label('export.anomalies'), table([label('common.date'), label('anomaly.rule'), label('anomaly.severity'), label('export.value'), label('anomaly.message')], anomalyRows))}
 ${section(label('export.ecu'), ecu ? `<p class="muted">${esc(new Date(ecu.createdAt).toLocaleString())}${ecu.profile?.name ? ` · ${esc(ecu.profile.name)} — ${esc(ecu.profile.vehicle)}` : ''}</p>${table([label('export.field'), label('export.value'), 'HEX'], ecuRows)}` : `<p class="empty">${esc(t('export.noData'))}</p>`)}
 ${section(label('export.recordings'), `<h3>${esc(t('export.localRecordings'))}</h3>${table([label('common.date'), label('export.samples'), label('export.size'), label('export.detail')], recRows(data.recordings.local))}
 <h3>${esc(t('export.serverRecordings'))}</h3>${table([label('common.date'), label('export.samples'), label('export.size'), label('export.detail')], recRows(data.recordings.server))}

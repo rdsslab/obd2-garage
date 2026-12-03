@@ -266,6 +266,8 @@ input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 8px; borde
 .trip-item .btn { padding: 6px 12px; min-height: 36px; }
 .rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); margin-right: 6px; animation: blink 1s infinite; vertical-align: middle; }
 #tripStatus { font-variant-numeric: tabular-nums; }
+.retention-warn { color: var(--warn); font-weight: 600; }
+#retentionInfo { flex: 1 1 260px; }
 @media (max-width: 520px) {
   .tabs { overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }

@@ -270,6 +270,7 @@ export function startApp(client) {
     // ── DTCs ──────────────────────────────────────────────────
     function renderDtcs(result) {
         fuel?.recordDtcs(result);
+        trips?.observeDtcs?.(result);
         const list = $('dtcList');
         $('dtcInfo').textContent = result ? t('dtc.readAt', { t: timeStr(result.t), src: result.source ? ` · ${result.source}` : '' }) : '';
         const reportUrl = client.reportUrl?.();
@@ -373,6 +374,7 @@ export function startApp(client) {
         .on('log', addLog)
         .on('link', ({ online }) => {
             if (!online) { state = { ...state, status: 'offline' }; render(); }
+            trips?.observeLink?.(online);
         });
 
     // Platform differences come from the client's capabilities
@@ -387,6 +389,7 @@ export function startApp(client) {
         toast, onLog: addLog, getState: () => state, alerts,
         getVehicle: () => fuel?.currentVehicle || null,
         onTripStart: (id) => fuel?.recordTrip(id),
+        onAnomaly: (anomaly) => fuel?.recordAnomaly(anomaly),
     });
     fuel = startFuelUI({
         toast, onLog: addLog, getLiveSample: () => lastSample, client,

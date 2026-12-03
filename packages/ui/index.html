@@ -194,7 +194,16 @@
         <div class="row wrap actions">
           <button type="button" id="exportJson" class="btn primary" data-i18n="profile.exportJson">Descargar JSON</button>
           <button type="button" id="exportHtml" class="btn ghost" data-i18n="profile.exportHtml">Informe HTML</button>
+          <button type="button" id="exportBackup" class="btn ghost" data-i18n="profile.exportBackup">Respaldo completo</button>
           <span id="exportInfo" class="muted"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="import.title">Importar datos</h2>
+        <p class="hint" data-i18n="import.hint">Restaura un JSON descargado desde esta app: el informe de un vehículo o el respaldo completo. Los registros repetidos se omiten, así que puedes importar el mismo archivo más de una vez. Las grabaciones de sensores no se incluyen.</p>
+        <div class="row wrap actions">
+          <label class="btn ghost file-btn"><span data-i18n="import.choose">Elegir archivo JSON</span><input id="importFile" type="file" accept=".json,application/json" hidden></label>
+          <span id="importInfo" class="muted"></span>
         </div>
       </div>
       <div class="card">
@@ -484,6 +493,10 @@
         <div class="row between">
           <h2 data-i18n="rec.list">Grabaciones</h2>
           <button id="tripRefresh" class="btn ghost" data-i18n="rec.refresh">Actualizar</button>
+        </div>
+        <div class="row wrap actions">
+          <span id="retentionInfo" class="muted"></span>
+          <button id="retentionExtend" class="btn ghost">Conservar 15 días más</button>
         </div>
         <div id="tripList" class="trip-list"></div>
         <p id="tripUsage" class="hint"></p>

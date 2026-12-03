@@ -4,9 +4,15 @@
  *
  *   trips:  {id, startedAt, updatedAt, meta, samples, events, gpsSamples, durationS, bytes, complete, rate}
  *   chunks: {trip, recs:[...]}   (auto-increment key = write order)
+ *   minutes: {key, tripId, profileId, minute, samples, fields}
+ *   anomaly_snapshots: {id, profileId, createdAt, samples, records}
+ *
+ * Desde la versión 2 también guarda los agregados de 1 minuto y la foto del
+ * buffer previo de cada anomalía, para poder aplicar retención sin tocar las
+ * grabaciones completas.
  */
 const DB_NAME = 'obd-trips';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const req2p = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
 const tx2p = (tx) => new Promise((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
@@ -21,6 +27,17 @@ export class IdbTripStore {
             const db = r.result;
             if (!db.objectStoreNames.contains('trips')) db.createObjectStore('trips', { keyPath: 'id' });
             if (!db.objectStoreNames.contains('chunks')) db.createObjectStore('chunks', { autoIncrement: true }).createIndex('trip', 'trip');
+            if (!db.objectStoreNames.contains('minutes')) {
+                const minutes = db.createObjectStore('minutes', { keyPath: 'key' });
+                minutes.createIndex('minute', 'minute');
+                minutes.createIndex('profileId', 'profileId');
+                minutes.createIndex('trip', 'tripId');
+            }
+            if (!db.objectStoreNames.contains('anomaly_snapshots')) {
+                const snapshots = db.createObjectStore('anomaly_snapshots', { keyPath: 'id' });
+                snapshots.createIndex('createdAt', 'createdAt');
+                snapshots.createIndex('profileId', 'profileId');
+            }
         };
         this.db = await req2p(r);
         return this.db;
@@ -46,6 +63,79 @@ export class IdbTripStore {
         const t = await req2p(trips.get(id));
         if (t) trips.put({ ...t, ...status, bytes: (t.bytes || 0) + bytes, updatedAt: Date.now() });
         await tx2p(tx);
+    }
+
+    /** Guarda los agregados de 1 minuto; la clave evita duplicar el mismo minuto. */
+    async appendMinutes(tripId, profileId, rows) {
+        if (!Array.isArray(rows) || !rows.length) return 0;
+        const db = await this._db();
+        const tx = db.transaction('minutes', 'readwrite');
+        const store = tx.objectStore('minutes');
+        for (const row of rows) {
+            store.put({
+                ...row,
+                key: `${profileId || 'none'}|${row.minute}`,
+                tripId: tripId || null,
+                profileId: profileId || null,
+            });
+        }
+        await tx2p(tx);
+        return rows.length;
+    }
+
+    async minutes({ profileId = null, from = null, to = null } = {}) {
+        const db = await this._db();
+        const all = await req2p(db.transaction('minutes').objectStore('minutes').getAll());
+        return all
+            .filter(m => (profileId == null || m.profileId === profileId)
+                && (from == null || m.minute >= from)
+                && (to == null || m.minute <= to))
+            .sort((a, b) => a.minute - b.minute);
+    }
+
+    /** Borra agregados anteriores a `before` (ms). */
+    async pruneMinutes(before) {
+        if (!Number.isFinite(before)) return 0;
+        const db = await this._db();
+        const tx = db.transaction('minutes', 'readwrite');
+        const store = tx.objectStore('minutes');
+        const keys = await req2p(store.index('minute').getAllKeys(IDBKeyRange.upperBound(before, true)));
+        for (const key of keys) store.delete(key);
+        await tx2p(tx);
+        return keys.length;
+    }
+
+    async saveAnomalySnapshot(id, profileId, createdAt, records) {
+        if (!id) return null;
+        const db = await this._db();
+        const rows = Array.isArray(records) ? records : [];
+        const row = {
+            id: String(id),
+            profileId: profileId || null,
+            createdAt: Number(createdAt) || Date.now(),
+            samples: rows.length,
+            records: rows,
+        };
+        const tx = db.transaction('anomaly_snapshots', 'readwrite');
+        tx.objectStore('anomaly_snapshots').put(row);
+        await tx2p(tx);
+        return { id: row.id, samples: row.samples, createdAt: row.createdAt };
+    }
+
+    async anomalySnapshot(id) {
+        const db = await this._db();
+        return (await req2p(db.transaction('anomaly_snapshots').objectStore('anomaly_snapshots').get(String(id)))) || null;
+    }
+
+    async pruneAnomalySnapshots(before) {
+        if (!Number.isFinite(before)) return 0;
+        const db = await this._db();
+        const tx = db.transaction('anomaly_snapshots', 'readwrite');
+        const store = tx.objectStore('anomaly_snapshots');
+        const keys = await req2p(store.index('createdAt').getAllKeys(IDBKeyRange.upperBound(before, true)));
+        for (const key of keys) store.delete(key);
+        await tx2p(tx);
+        return keys.length;
     }
 
     async list() {

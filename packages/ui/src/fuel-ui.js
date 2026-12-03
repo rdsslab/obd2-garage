@@ -17,7 +17,8 @@ import {
     fromKm, fromUsGallons, KM_PER_MILE, priceFromUsGallon, priceToUsGallon,
     shortUnitLabel, toKm, toUsGallons,
 } from './units.js';
-import { buildVehicleReport, downloadBlob } from './profile-export.js';
+import { buildBackup, buildVehicleReport, downloadBlob } from './profile-export.js';
+import { importDocument, parseImportText } from './profile-import.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -219,7 +220,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         setText('fuelProfileInfo', info);
         setText('maintProfileInfo', info);
         const none = !profiles.length;
-        for (const id of ['kmSave', 'fuelSave', 'expenseSave', 'maintSave', 'exportJson', 'exportHtml']) { const b = $(id); if (b) b.disabled = none; }
+        for (const id of ['kmSave', 'fuelSave', 'expenseSave', 'maintSave', 'exportJson', 'exportHtml', 'exportBackup']) { const b = $(id); if (b) b.disabled = none; }
         if (none) setText('exportInfo', t('fuel.chooseProfile'));
     }
 
@@ -1057,6 +1058,50 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     $('exportJson')?.addEventListener('click', () => exportVehicle('json'));
     $('exportHtml')?.addEventListener('click', () => exportVehicle('html'));
 
+    // ── Respaldo completo e importación ───────────────────────
+    $('exportBackup')?.addEventListener('click', () => {
+        try {
+            const backup = buildBackup(store);
+            downloadBlob(backup.json, `${backup.filenameBase}.json`);
+            setText('exportInfo', t('profile.backupDone'));
+            onLog(`Respaldo completo exportado (${backup.data.profiles.length} vehículos)`);
+        } catch (err) {
+            setText('exportInfo', t('profile.exportError'));
+            toast(err.message);
+        }
+    });
+
+    function importSummaryText(s) {
+        return t('import.done', {
+            profiles: s.profiles,
+            merged: s.mergedProfiles,
+            refuels: s.fuel,
+            expenses: s.expenses,
+            maintenance: s.maintenance,
+            skipped: s.skipped,
+        });
+    }
+
+    $('importFile')?.addEventListener('change', async (ev) => {
+        const input = ev.target;
+        const file = input?.files?.[0];
+        if (!file) return;
+        setText('importInfo', t('import.reading'));
+        try {
+            const text = await file.text();
+            const summary = importDocument(store, parseImportText(text));
+            input.value = '';
+            setText('importInfo', importSummaryText(summary));
+            toast(t('import.ok', { n: summary.profiles + summary.mergedProfiles }));
+            onLog(`Importado ${file.name}: ${summary.profiles} vehículos nuevos, ${summary.mergedProfiles} existentes`);
+            resetAll();
+        } catch (err) {
+            input.value = '';
+            setText('importInfo', err.message);
+            toast(err.message);
+        }
+    });
+
     function refresh() {
         $('fuelCurrency').value = cur();
         computeMetrics();
@@ -1091,6 +1136,10 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     window.addEventListener('resize', drawHistory);
     window.addEventListener('storage', (e) => { if (e.key === FUEL_KEY) resetAll(); });
 
+    // Retención de 12 meses para DTC y anomalías (las grabaciones se podan
+    // desde la pestaña Grabar, porque viven en IndexedDB).
+    try { store.pruneOldData(); } catch { /* keep going */ }
+
     resetAll();
     return {
         store, onLive, refresh,
@@ -1105,6 +1154,12 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         recordEcu(info) {
             if (!info || !activeId()) return;
             store.saveEcu({ profileId: activeId(), createdAt: info.t || Date.now(), profile: info.profile || null, entries: info.entries || [] });
+        },
+        recordAnomaly(anomaly) {
+            if (!anomaly) return null;
+            const profileId = anomaly.profileId && store.profile(anomaly.profileId) ? anomaly.profileId : activeId();
+            if (!profileId) return null;
+            return store.saveAnomaly({ ...anomaly, profileId });
         },
         recordTrip(tripId) { if (tripId && activeId()) store.saveTripLink(activeId(), tripId); },
     };
