@@ -9,40 +9,9 @@
  *   en `audit_event` desde la capa HTTP.
  */
 import { nowIso } from './db.js';
-
-const toSnake = (key) => key.replace(/[A-Z0-9]/g, ch => `_${ch.toLowerCase()}`);
-
-const toCamel = (key) => key.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
-
-const plain = (row) => {
-    if (!row) return null;
-    const out = {};
-    for (const [key, value] of Object.entries(row)) out[key] = value;
-    return out;
-};
-
-/** Fila SQL → objeto camelCase para la API. */
-function mapRow(row, { booleans = [] } = {}) {
-    if (!row) return null;
-    const out = {};
-    for (const [key, value] of Object.entries(row)) {
-        if (booleans.includes(key)) out[toCamel(key)] = value === 1 || value === true;
-        else out[toCamel(key)] = value;
-    }
-    return out;
-}
-
-/** SET dinámico a partir de campos ya validados (lista blanca). */
-function buildAssignments(fields, values, { booleans = [] } = {}) {
-    const assignments = [];
-    for (const [key, value] of Object.entries(fields)) {
-        if (!Object.prototype.hasOwnProperty.call(fields, key)) continue;
-        const column = toSnake(key);
-        values.push(booleans.includes(key) ? (value ? 1 : 0) : value);
-        assignments.push(`${column} = ?`);
-    }
-    return assignments;
-}
+import { mapRow, buildAssignments, plain } from './data-utils.js';
+import { withCatalogs } from './data-catalogs.js';
+import { withBook } from './data-book.js';
 
 export function createStore(db) {
     const store = {};
@@ -414,6 +383,11 @@ export function createStore(db) {
     store.countAudit = (orgId) => Number(db.prepare(
         'SELECT COUNT(*) AS n FROM audit_event WHERE org_id = ?',
     ).get(String(orgId)).n);
+
+    // Catálogos (fuel_type, maintenance_type) y libro (combustible, gastos,
+    // mantenimiento). Métodos añadidos por composición; todos filtran org_id.
+    withCatalogs(store, db);
+    withBook(store, db);
 
     store.db = db;
     return store;

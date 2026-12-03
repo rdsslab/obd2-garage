@@ -35,6 +35,7 @@ export function migrate(db) {
         db.exec('BEGIN IMMEDIATE');
         try {
             for (const statement of migration.statements) db.exec(statement);
+            if (typeof migration.seed === 'function') migration.seed(db, nowIso());
             db.prepare('INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)')
                 .run(migration.version, nowIso());
             db.exec('COMMIT');

@@ -26,7 +26,7 @@ test('infraestructura: salud, rutas desconocidas, sufijo de entorno y método', 
         const health = await t.call('GET', '/health');
         assert.equal(health.status, 200);
         assert.equal(health.body.service, 'obd2-garage');
-        assert.equal(health.body.schema, 1);
+        assert.equal(health.body.schema, 2);
 
         // Sufijo de entorno estilo OpenFusionAPI.
         const prd = await t.call('GET', '/health/prd');

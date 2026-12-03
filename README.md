@@ -187,6 +187,13 @@ Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
 `/auth/register/prd`). El contrato completo está en
 [docs/ARQUITECTURA_SAAS.md](docs/ARQUITECTURA_SAAS.md) §8.
 
+La API ya cubre tenencia (organizaciones, ubicaciones, membresías), roles,
+auditoría, vehículos, clientes, **catálogos** (globales + override por taller),
+**libro de combustible y gastos**, **planes y registros de mantenimiento**
+con la regla de costos (solo el autor o un admin edita/borra), línea de
+tiempo y métricas por vehículo. La PWA de taller que la consumirá se sirve
+desde este servidor; **no se publica en GitHub Pages**.
+
 ---
 
 ## 🚨 Alertas, sonido y calibración (interfaces web)

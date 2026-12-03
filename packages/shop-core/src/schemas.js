@@ -115,3 +115,142 @@ export const REGISTER = Object.freeze({
     timezone: { type: 'timezone', label: 'La zona horaria' },
     currency: { type: 'currency', label: 'La moneda' },
 });
+
+// ------------------------------------------------------------------ catálogos
+
+export const MAINTENANCE_CATEGORIES = Object.freeze(['preventive', 'corrective', 'routine']);
+const CODE = (label = 'El código') => ({
+    type: 'string', label, min: 2, max: 40, lower: true,
+    pattern: /^[a-z0-9][a-z0-9_-]*$/,
+    message: `${label} admite minúsculas, números, guion y guion bajo`,
+});
+
+export const CATALOG_TYPE_CREATE = Object.freeze({
+    code: { ...CODE(), required: true },
+    name: name('El nombre', 80, 1),
+    category: { type: 'enum', label: 'La categoría', values: MAINTENANCE_CATEGORIES },
+    sort: { type: 'integer', label: 'El orden', min: 0, max: 10_000 },
+    active: { type: 'boolean', label: 'El estado activo' },
+});
+
+export const CATALOG_TYPE_UPDATE = Object.freeze({
+    name: name('El nombre', 80, 1),
+    category: { type: 'enum', label: 'La categoría', values: MAINTENANCE_CATEGORIES },
+    sort: { type: 'integer', label: 'El orden', min: 0, max: 10_000 },
+    active: { type: 'boolean', label: 'El estado activo' },
+});
+
+// ------------------------------------------------------- combustible y gastos
+
+const cents = (label) => ({
+    type: 'integer', label, min: 0, max: 1_000_000_000_000,
+});
+const ml = (label) => ({
+    type: 'integer', label, min: 1, max: 10_000_000, // 10.000 L
+});
+
+export const FUEL_ENTRY_CREATE = Object.freeze({
+    vehicleId: { type: 'uuid', label: 'El vehículo', required: true },
+    filledAt: { type: 'timestamp', label: 'La fecha de llenado', required: true },
+    odometerM: { type: 'integer', label: 'El odómetro', min: 0, max: 100_000_000, required: true },
+    volumeMl: { ...ml('El volumen'), required: true },
+    totalCents: { ...cents('El total'), required: true },
+    currency: { type: 'currency', label: 'La moneda' },
+    fuelTypeId: { type: 'uuid', label: 'El tipo de combustible', nullable: true },
+    isFull: { type: 'boolean', label: 'El tanque lleno' },
+    station: { type: 'string', label: 'La estación', max: 120, nullable: true },
+    notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
+    attachmentId: { type: 'uuid', label: 'El adjunto', nullable: true },
+});
+
+export const FUEL_ENTRY_UPDATE = Object.freeze({
+    filledAt: { type: 'timestamp', label: 'La fecha de llenado' },
+    odometerM: { type: 'integer', label: 'El odómetro', min: 0, max: 100_000_000 },
+    volumeMl: ml('El volumen'),
+    totalCents: cents('El total'),
+    currency: { type: 'currency', label: 'La moneda' },
+    fuelTypeId: { type: 'uuid', label: 'El tipo de combustible', nullable: true },
+    isFull: { type: 'boolean', label: 'El tanque lleno' },
+    station: { type: 'string', label: 'La estación', max: 120, nullable: true },
+    notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
+    attachmentId: { type: 'uuid', label: 'El adjunto', nullable: true },
+});
+
+export const EXPENSE_CREATE = Object.freeze({
+    vehicleId: { type: 'uuid', label: 'El vehículo', required: true },
+    category: { type: 'string', label: 'La categoría', min: 2, max: 40, required: true },
+    incurredAt: { type: 'timestamp', label: 'La fecha', required: true },
+    odometerM: { type: 'integer', label: 'El odómetro', min: 0, max: 100_000_000, nullable: true },
+    amountCents: { ...cents('El monto'), required: true },
+    currency: { type: 'currency', label: 'La moneda' },
+    vendor: { type: 'string', label: 'El proveedor', max: 120, nullable: true },
+    notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
+    attachmentId: { type: 'uuid', label: 'El adjunto', nullable: true },
+});
+
+export const EXPENSE_UPDATE = Object.freeze({
+    category: { type: 'string', label: 'La categoría', min: 2, max: 40 },
+    incurredAt: { type: 'timestamp', label: 'La fecha' },
+    odometerM: { type: 'integer', label: 'El odómetro', min: 0, max: 100_000_000, nullable: true },
+    amountCents: cents('El monto'),
+    currency: { type: 'currency', label: 'La moneda' },
+    vendor: { type: 'string', label: 'El proveedor', max: 120, nullable: true },
+    notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
+    attachmentId: { type: 'uuid', label: 'El adjunto', nullable: true },
+});
+
+// ---------------------------------------------------------------- mantenimiento
+
+export const MAINTENANCE_PLAN_CREATE = Object.freeze({
+    vehicleId: { type: 'uuid', label: 'El vehículo', required: true },
+    maintenanceTypeId: { type: 'uuid', label: 'El tipo de mantenimiento', nullable: true },
+    intervalKm: { type: 'integer', label: 'El intervalo en km', min: 1, max: 1_000_000, nullable: true },
+    intervalMonths: { type: 'integer', label: 'El intervalo en meses', min: 1, max: 240, nullable: true },
+    lastServiceM: { type: 'integer', label: 'El último servicio (km)', min: 0, max: 100_000_000, nullable: true },
+    lastServiceAt: { type: 'timestamp', label: 'El último servicio (fecha)', nullable: true },
+    nextDueM: { type: 'integer', label: 'El próximo servicio (km)', min: 0, max: 100_000_000, nullable: true },
+    nextDueAt: { type: 'timestamp', label: 'El próximo servicio (fecha)', nullable: true },
+    active: { type: 'boolean', label: 'El estado activo' },
+    notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
+});
+
+export const MAINTENANCE_PLAN_UPDATE = Object.freeze({
+    maintenanceTypeId: { type: 'uuid', label: 'El tipo de mantenimiento', nullable: true },
+    intervalKm: { type: 'integer', label: 'El intervalo en km', min: 1, max: 1_000_000, nullable: true },
+    intervalMonths: { type: 'integer', label: 'El intervalo en meses', min: 1, max: 240, nullable: true },
+    lastServiceM: { type: 'integer', label: 'El último servicio (km)', min: 0, max: 100_000_000, nullable: true },
+    lastServiceAt: { type: 'timestamp', label: 'El último servicio (fecha)', nullable: true },
+    nextDueM: { type: 'integer', label: 'El próximo servicio (km)', min: 0, max: 100_000_000, nullable: true },
+    nextDueAt: { type: 'timestamp', label: 'El próximo servicio (fecha)', nullable: true },
+    active: { type: 'boolean', label: 'El estado activo' },
+    notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
+});
+
+export const MAINTENANCE_RECORD_CREATE = Object.freeze({
+    vehicleId: { type: 'uuid', label: 'El vehículo', required: true },
+    planId: { type: 'uuid', label: 'El plan', nullable: true },
+    maintenanceTypeId: { type: 'uuid', label: 'El tipo de mantenimiento', nullable: true },
+    performedAt: { type: 'timestamp', label: 'La fecha del servicio', required: true },
+    odometerM: { type: 'integer', label: 'El odómetro', min: 0, max: 100_000_000, nullable: true },
+    laborCents: { ...cents('La mano de obra'), nullable: true },
+    partsCents: { ...cents('Los repuestos'), nullable: true },
+    totalCents: { ...cents('El total'), required: true },
+    currency: { type: 'currency', label: 'La moneda' },
+    vendor: { type: 'string', label: 'El proveedor', max: 120, nullable: true },
+    notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
+    attachmentId: { type: 'uuid', label: 'El adjunto', nullable: true },
+});
+
+export const MAINTENANCE_RECORD_UPDATE = Object.freeze({
+    planId: { type: 'uuid', label: 'El plan', nullable: true },
+    maintenanceTypeId: { type: 'uuid', label: 'El tipo de mantenimiento', nullable: true },
+    performedAt: { type: 'timestamp', label: 'La fecha del servicio' },
+    odometerM: { type: 'integer', label: 'El odómetro', min: 0, max: 100_000_000, nullable: true },
+    laborCents: { ...cents('La mano de obra'), nullable: true },
+    partsCents: { ...cents('Los repuestos'), nullable: true },
+    totalCents: cents('El total'),
+    currency: { type: 'currency', label: 'La moneda' },
+    vendor: { type: 'string', label: 'El proveedor', max: 120, nullable: true },
+    notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
+    attachmentId: { type: 'uuid', label: 'El adjunto', nullable: true },
+});

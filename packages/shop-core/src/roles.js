@@ -41,6 +41,8 @@ const GRANTS = Object.freeze({
     'cost.write': ['owner', 'admin', 'technician'],
     'cost.edit.any': ['owner', 'admin'],
     'cost.edit.own': ['owner', 'admin', 'technician'],
+    // Desactivar un plan de mantenimiento (docs §8.5) es solo de admins.
+    'maintenance.plan.delete': ['owner', 'admin'],
 
     'catalog.read': ['owner', 'admin', 'technician', 'reception', 'customer'],
     'catalog.manage': ['owner', 'admin'],

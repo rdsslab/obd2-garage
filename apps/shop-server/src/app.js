@@ -23,6 +23,7 @@ import {
 import { bearerToken, verifyJwt, signJwt, hashPassword, verifyPassword } from './auth.js';
 import { transaction, schemaVersion } from './db.js';
 import { createStore } from './data.js';
+import { registerBookRoutes } from './routes-book.js';
 
 const ENV_SUFFIXES = new Set(['dev', 'qa', 'prd']);
 const BASE_PATH = '/api/obd2-garage';
@@ -627,6 +628,10 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
             }),
         };
     });
+
+    // ------------------------------------------------------------- libro del taller
+
+    registerBookRoutes(router, { store, db, audit });
 
     return { handle, store, config, jwtKey, router };
 }

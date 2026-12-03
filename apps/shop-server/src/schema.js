@@ -10,7 +10,34 @@
  * guarda qué versión tiene la base.
  */
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+/**
+ * Catálogos globales (org_id NULL) con UUID fijos: idempotentes y estables
+ * entre entornos. Los talleres crean overrides con sus propios UUID v7.
+ */
+const GLOBAL_FUEL_TYPES = [
+    ['00000000-0000-7000-8000-000000000001', 'gasoline', 'Gasolina', 'liquid', 10],
+    ['00000000-0000-7000-8000-000000000002', 'diesel', 'Diésel', 'liquid', 20],
+    ['00000000-0000-7000-8000-000000000003', 'glp', 'GLP', 'gas', 30],
+    ['00000000-0000-7000-8000-000000000004', 'gnv', 'GNV', 'gas', 40],
+    ['00000000-0000-7000-8000-000000000005', 'electric', 'Eléctrico', 'electric', 50],
+    ['00000000-0000-7000-8000-000000000006', 'hybrid', 'Híbrido', 'hybrid', 60],
+    ['00000000-0000-7000-8000-000000000007', 'e85', 'E85', 'liquid', 70],
+];
+
+const GLOBAL_MAINTENANCE_TYPES = [
+    ['00000000-0000-7000-8000-000000000011', 'oil-change', 'Cambio de aceite', 'preventive', 10],
+    ['00000000-0000-7000-8000-000000000012', 'oil-filter', 'Filtro de aceite', 'preventive', 20],
+    ['00000000-0000-7000-8000-000000000013', 'air-filter', 'Filtro de aire', 'preventive', 30],
+    ['00000000-0000-7000-8000-000000000014', 'fuel-filter', 'Filtro de combustible', 'preventive', 40],
+    ['00000000-0000-7000-8000-000000000015', 'spark-plugs', 'Bujías', 'preventive', 50],
+    ['00000000-0000-7000-8000-000000000016', 'brake-pads', 'Pastillas de freno', 'corrective', 60],
+    ['00000000-0000-7000-8000-000000000017', 'tires-rotation', 'Rotación de llantas', 'routine', 70],
+    ['00000000-0000-7000-8000-000000000018', 'timing-belt', 'Correa de distribución', 'preventive', 80],
+    ['00000000-0000-7000-8000-000000000019', 'coolant', 'Refrigerante', 'preventive', 90],
+    ['00000000-0000-7000-8000-000000000020', 'inspection', 'Inspección general', 'routine', 100],
+];
 
 export const MIGRATIONS = [
     {
@@ -136,5 +163,140 @@ export const MIGRATIONS = [
             `CREATE INDEX IF NOT EXISTS idx_audit_org ON audit_event (org_id, created_at)`,
             `CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_event (entity, entity_id)`,
         ],
+    },
+    {
+        version: 2,
+        statements: [
+            // Los overrides del taller llevan org_id; NULL es el catálogo global.
+            `CREATE TABLE IF NOT EXISTS fuel_type (
+                id TEXT PRIMARY KEY,
+                org_id TEXT REFERENCES organization(id),
+                code TEXT NOT NULL,
+                name TEXT NOT NULL,
+                category TEXT,
+                sort INTEGER NOT NULL DEFAULT 0,
+                active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_fuel_type_org ON fuel_type (org_id, code)`,
+
+            `CREATE TABLE IF NOT EXISTS maintenance_type (
+                id TEXT PRIMARY KEY,
+                org_id TEXT REFERENCES organization(id),
+                code TEXT NOT NULL,
+                name TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'preventive',
+                sort INTEGER NOT NULL DEFAULT 0,
+                active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_maintenance_type_org ON maintenance_type (org_id, code)`,
+
+            // attachment_id se guarda sin FK: la tabla attachment llega en Fase 4.
+            `CREATE TABLE IF NOT EXISTS fuel_entry (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                filled_at TEXT NOT NULL,
+                odometer_m INTEGER NOT NULL,
+                volume_ml INTEGER NOT NULL,
+                total_cents INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                fuel_type_id TEXT REFERENCES fuel_type(id),
+                is_full INTEGER NOT NULL DEFAULT 0,
+                station TEXT,
+                notes TEXT,
+                attachment_id TEXT,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                rev INTEGER NOT NULL DEFAULT 1,
+                deleted_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_fuel_entry_vehicle ON fuel_entry (vehicle_id, filled_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_fuel_entry_org ON fuel_entry (org_id, updated_at)`,
+
+            `CREATE TABLE IF NOT EXISTS expense (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                category TEXT NOT NULL,
+                incurred_at TEXT NOT NULL,
+                odometer_m INTEGER,
+                amount_cents INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                vendor TEXT,
+                notes TEXT,
+                attachment_id TEXT,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                rev INTEGER NOT NULL DEFAULT 1,
+                deleted_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_expense_vehicle ON expense (vehicle_id, incurred_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_expense_org ON expense (org_id, updated_at)`,
+
+            `CREATE TABLE IF NOT EXISTS maintenance_plan (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                maintenance_type_id TEXT REFERENCES maintenance_type(id),
+                interval_km INTEGER,
+                interval_months INTEGER,
+                last_service_m INTEGER,
+                last_service_at TEXT,
+                next_due_m INTEGER,
+                next_due_at TEXT,
+                active INTEGER NOT NULL DEFAULT 1,
+                notes TEXT,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                rev INTEGER NOT NULL DEFAULT 1,
+                deleted_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_maintenance_plan_vehicle ON maintenance_plan (vehicle_id, deleted_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_maintenance_plan_org ON maintenance_plan (org_id, updated_at)`,
+
+            `CREATE TABLE IF NOT EXISTS maintenance_record (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                plan_id TEXT REFERENCES maintenance_plan(id),
+                maintenance_type_id TEXT REFERENCES maintenance_type(id),
+                performed_at TEXT NOT NULL,
+                odometer_m INTEGER,
+                labor_cents INTEGER,
+                parts_cents INTEGER,
+                total_cents INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                vendor TEXT,
+                notes TEXT,
+                attachment_id TEXT,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                rev INTEGER NOT NULL DEFAULT 1,
+                deleted_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_maintenance_record_vehicle ON maintenance_record (vehicle_id, performed_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_maintenance_record_org ON maintenance_record (org_id, updated_at)`,
+        ],
+        // Catálogos globales precargados (solo si no existen por code).
+        seed: (db, at) => {
+            const fuel = db.prepare(`INSERT INTO fuel_type (id, org_id, code, name, category, sort, active, created_at, updated_at)
+                VALUES (?, NULL, ?, ?, ?, ?, 1, ?, ?)`);
+            for (const [id, code, name, category, sort] of GLOBAL_FUEL_TYPES) {
+                fuel.run(id, code, name, category, sort, at, at);
+            }
+            const maintenance = db.prepare(`INSERT INTO maintenance_type (id, org_id, code, name, category, sort, active, created_at, updated_at)
+                VALUES (?, NULL, ?, ?, ?, ?, 1, ?, ?)`);
+            for (const [id, code, name, category, sort] of GLOBAL_MAINTENANCE_TYPES) {
+                maintenance.run(id, code, name, category, sort, at, at);
+            }
+        },
     },
 ];

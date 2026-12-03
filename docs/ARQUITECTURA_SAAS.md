@@ -14,7 +14,7 @@ OBD2 Garage tiene tres piezas:
 | Pieza | Dónde vive | Datos | Cuenta |
 |---|---|---|---|
 | **PWA personal** | GitHub Pages (`/obd2-garage/`) | Solo en el teléfono (IndexedDB + localStorage) | No |
-| **PWA taller** | GitHub Pages (`/obd2-garage/shop/`) o instalación propia | Servidor central del taller | Sí |
+| **PWA taller** | Servidor del taller (self-hosted) u otro dominio propio. **Nunca en GitHub Pages** | Servidor central del taller | Sí |
 | **CLI** | Máquina del técnico | Local / exportaciones | No |
 | **ESP32** | Experimental, congelado | — | — |
 
@@ -940,7 +940,10 @@ MAIL_FROM=OBD2 Garage <no-reply@obd2garage.com>
 ### 11.4 Front-end
 
 - PWA personal: `https://rdsslab.github.io/obd2-garage/`.
-- PWA taller: `https://rdsslab.github.io/obd2-garage/shop/`.
+- PWA taller: **servida por el propio servidor del taller** (`apps/shop-server`
+  entrega el shell estático en su dominio) o instalación propia. Decisión:
+  **no se publica en GitHub Pages** — es una app de negocio con configuración
+  del servidor; nada de talleres vive en el dominio público de la PWA personal.
 - Builds separadas (`main-direct` y `main-shop`) desde el mismo código.
 - El servidor se configura en la PWA de taller (URL base + entorno).
 - Service Worker cachea el shell; los datos viven en IndexedDB.
@@ -1007,11 +1010,14 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   `org_id` en un único módulo de datos y pruebas de fuga cruzada.
 - [x] Vehículos, clientes, ubicaciones y miembros con auditoría
   `before`/`after` en cada mutación (mismo actor, misma transacción).
+- [x] Esquema v2: catálogos (globales precargados + override por taller),
+  combustible, gastos, planes y registros de mantenimiento, con regla de
+  costos aplicada en el servidor (`canMutateCost`: autor o admin/owner),
+  recálculo de planes al registrar servicios, línea de tiempo y métricas.
 - [ ] Portar el módulo de datos a la app `obd2-garage` de OpenFusionAPI.
-- [ ] Catálogos, libro de combustible/gastos y mantenimiento (regla de costos
-  autor/admin ya definida en `canMutateCost`).
 - [ ] Sincronización push/pull, tombstones e idempotencia.
-- [ ] PWA de taller offline con IndexedDB y outbox.
+- [ ] PWA de taller offline con IndexedDB y outbox (servida por el propio
+  `apps/shop-server`, nunca en GitHub Pages).
 - [ ] Emparejamiento por código/QR.
 
 ### Fase 4 — Taller completo
