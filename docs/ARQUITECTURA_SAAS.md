@@ -598,15 +598,40 @@ Respuesta:
 
 Límites: 500 operaciones o 5 MB por lote. El cliente parte la cola.
 
-### 7.3 Pull
+### 7.3 Pull y caché de lectura
 
 ```http
 GET /api/obd2-garage/sync/pull?since=12345&limit=500
 ```
 
 Devuelve cambios en orden de `seq`, incluyendo borrados, y el nuevo cursor. El
-cliente aplica todo en una transacción de IndexedDB y actualiza el cursor. Si
-detecta un salto o una versión incompatible, pide un snapshot completo.
+cliente aplica cada página EN ORDEN a su caché de lectura (IndexedDB) con
+`onApply` secuencial: el cursor local significa «última `seq` aplicada a las
+stores locales». Como el cambio lleva el payload completo de la fila, aplicar
+en orden reconstruye el estado actual (upsert sobrescribe, delete elimina).
+
+Reglas del cliente (implementadas en `createReadCache` + PWA de taller):
+
+- Caché **por organización**: base `shop.cache.v1.<orgId>` con un almacén por
+  entidad, uno para respuestas calculadas (catálogos, métricas guardadas) y
+  uno de metadatos (cursor, hora de la última sincronización).
+- El cursor del **push response no se adopta**: es informativo; adoptarlo
+  saltaría cambios de otros dispositivos aún no aplicados localmente.
+- Si el cursor del motor difiere del de la caché (una store se limpió, o se
+  vació localStorage), se retrocede al menor: reaplicar es idempotente y
+  reconstruye lo que falte.
+- Tras cada mutación exitosa, al recuperar red y al volver a primer plano se
+  hace pull página a página hasta alcanzar al servidor.
+- Lecturas sin conexión: las vistas de vehículos, ficha (línea de tiempo,
+  métricas recalculadas en el cliente) y catálogos se sirven de la caché; la
+  ficha y los formularios muestran los datos de la última sincronización.
+  Ajustes (miembros, ubicaciones) todavía requieren red.
+- Las respuestas calculadas del servidor (métricas) se guardan como reserva;
+  el recálculo desde las stores es siempre más fresco y tiene preferencia.
+- Archivar un vehículo es op='delete' en `change_log`: la caché local lo
+  elimina de las listas (en línea sigue visible con filtro de estado).
+- `/sync/snapshot` sigue pendiente; la repetición completa del pull desde 0
+  (idempotente) cumple ese papel mientras `change_log` no se purgue.
 
 ### 7.4 Resolución de conflictos
 
@@ -1038,7 +1063,13 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   costos y planes se encolan sin red con indicador «Sin conexión / N
   pendientes / Sincronizado» y se envían solos al volver la conexión
   (probado en Chromium real). Las lecturas todavía requieren red.
-- [ ] Caché de lectura en IndexedDB + aplicación del `pull` a stores locales.
+- [x] Caché de lectura en IndexedDB (`createReadCache` en shop-core +
+  `idbCacheAdapter`): el pull se aplica en orden a stores por entidad y la
+  consulta sin red funciona — arranque offline con sesión guardada, lista de
+  vehículos con búsqueda, ficha con línea de tiempo y métricas recalculadas
+  en el cliente, catálogos. Probado en Chromium real (recarga con red emulada
+  caída a nivel de navegador). `/sync/snapshot` sigue pendiente como
+  optimización (la repetición del pull lo sustituye).
 - [ ] Emparejamiento por código/QR.
 
 ### Fase 4 — Taller completo

@@ -187,11 +187,14 @@ llenados, gastos, mantenimiento, métricas). El mismo proceso sirve la API en
 menú de Chrome. Por diseño **no se publica en GitHub Pages**: es una app de
 negocio que apunta al servidor que cada taller configure.
 
-**Modo offline (primer corte):** sin red, las altas y borrados de vehículos,
-costos y planes se guardan en una cola local (idempotente por `op_id`) y el
-indicador muestra «Sin conexión / N pendientes»; al volver la conexión se
-envían solos por `/sync/push`, con reintentos y resolución de conflictos
-(gana el servidor). Las lecturas aún requieren red.
+**Modo offline:** sin red, las altas y borrados de vehículos, costos y planes
+se guardan en una cola local (idempotente por `op_id`) y el indicador muestra
+«Sin conexión / N pendientes»; al volver la conexión se envían solos por
+`/sync/push`, con reintentos y resolución de conflictos (gana el servidor).
+Las lecturas se sirven de la caché local (IndexedDB): la app arranca sin red,
+y la lista de vehículos, la ficha (línea de tiempo, métricas) y los
+formularios muestran los datos de la última sincronización. Solo Ajustes
+(miembros, ubicaciones) exige conexión.
 
 Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
 `CORS_ORIGINS`, `MAX_BODY_BYTES`, `LOGIN_ATTEMPTS_PER_MINUTE`. Rutas base:

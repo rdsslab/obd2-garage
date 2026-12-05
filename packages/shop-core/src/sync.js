@@ -151,6 +151,10 @@ export function createSyncEngine({
      * Vacía la cola contra el servidor. Sin `force`, respeta el reintento
      * programado de cada operación. Si el transporte falla, programa
      * retroceso exponencial y no intenta el resto de lotes (el orden importa).
+     *
+     * El cursor del push response es informativo y NO se adopta: el cursor
+     * local pertenece al pull ("última seq aplicada a las stores locales") y
+     * adoptar el del servidor saltaría cambios de otros dispositivos.
      */
     async function flush({ force = false } = {}) {
         const stamp = now();
@@ -168,12 +172,6 @@ export function createSyncEngine({
                 flushed += done.length;
                 for (const conflict of res?.conflicts ?? []) emit('conflict', conflict);
                 for (const rejected of res?.rejected ?? []) emit('rejected', rejected);
-                if (Number.isFinite(Number(res?.cursor))) {
-                    const serverCursor = Number(res.cursor);
-                    if (serverCursor > getCursor()) {
-                        adapter.setMeta('cursor', serverCursor);
-                    }
-                }
             } catch (error) {
                 const message = String(error?.message ?? error ?? 'fallo de red');
                 for (const record of batch) {
@@ -190,10 +188,14 @@ export function createSyncEngine({
         return { flushed, pending: pendingCount() };
     }
 
-    /** Trae cambios desde el cursor y los entrega a `onApply`. */
+    /**
+     * Trae cambios desde el cursor y los entrega a `onApply` EN ORDEN y de
+     * forma secuencial: si `onApply` es asíncrono (IndexedDB), el cursor solo
+     * avanza cuando la página entera quedó aplicada.
+     */
     async function pull({ limit = 500 } = {}) {
         const res = await transport.pull(getCursor(), Math.min(Math.max(1, Number(limit) || 500), 500));
-        for (const change of res?.items ?? []) onApply(change);
+        for (const change of res?.items ?? []) await onApply(change);
         const serverCursor = Number(res?.cursor);
         if (Number.isFinite(serverCursor) && serverCursor >= getCursor()) {
             adapter.setMeta('cursor', serverCursor);

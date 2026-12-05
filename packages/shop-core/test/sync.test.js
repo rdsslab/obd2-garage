@@ -22,9 +22,12 @@ const memoryAdapter = () => {
 const UUID = '0192f0a1-7b2a-7c3d-8e4f-5a6b7c8d9e01';
 const UUID2 = '0192f0a1-7b2a-7c3d-8e4f-5a6b7c8d9e02';
 
-const okTransport = (response = { accepted: 1, conflicts: [], rejected: [], cursor: 5 }) => ({
+const okTransport = (
+    response = { accepted: 1, conflicts: [], rejected: [], cursor: 5 },
+    pullResponse = { items: [], cursor: 5 },
+) => ({
     push: async () => response,
-    pull: async () => ({ items: [], cursor: 5 }),
+    pull: async () => pullResponse,
 });
 
 test('enqueue: valida entidad, operación e id; opId repetido no duplica', () => {
@@ -43,7 +46,7 @@ test('enqueue: valida entidad, operación e id; opId repetido no duplica', () =>
     assert.equal(del.data, null);
 });
 
-test('flush: envía lotes, quita ops aceptadas y guarda el cursor', async () => {
+test('flush: envía lotes, quita ops aceptadas y NO adopta el cursor del push', async () => {
     const adapter = memoryAdapter();
     let seen = null;
     const engine = createSyncEngine({
@@ -62,8 +65,10 @@ test('flush: envía lotes, quita ops aceptadas y guarda el cursor', async () => 
     assert.equal(seen.changes[0].op_id, /^[0-9a-f-]{36}$/.source ? seen.changes[0].op_id : '');
     assert.equal(seen.changes[0].entity, 'vehicle');
     assert.equal(seen.changes[0].data.plate, 'ABC-123');
-    assert.equal(engine.status().cursor, 42);
-    assert.equal(adapter.getMeta('cursor'), 42);
+    // El cursor pertenece al pull: adoptar el del push saltaría cambios de
+    // otros dispositivos aún no aplicados localmente.
+    assert.equal(engine.status().cursor, 0);
+    assert.ok(!adapter.getMeta('cursor'));
 });
 
 test('flush: separa por tamaño y cantidad de operaciones', async () => {
@@ -175,6 +180,7 @@ test('pull: entrega cambios a onApply y avanza el cursor', async () => {
     assert.equal(applied[0].seq, 3);
     assert.equal(res.cursor, 7);
     assert.equal(engine.status().cursor, 7);
+
     // El segundo pull arranca desde el cursor guardado.
     let seenSince = null;
     const engine2 = createSyncEngine({
@@ -186,6 +192,33 @@ test('pull: entrega cambios a onApply y avanza el cursor', async () => {
     assert.equal(seenSince, 7);
 });
 
+test('pull: espera a que onApply asíncrono termine antes de avanzar el cursor', async () => {
+    const adapter = memoryAdapter();
+    const applied = [];
+    const engine = createSyncEngine({
+        adapter,
+        transport: {
+            push: async () => ({}),
+            pull: async () => ({
+                cursor: 9,
+                items: [
+                    { seq: 8, entity: 'fuel_entry', op: 'upsert', id: UUID, data: { totalCents: 100 } },
+                    { seq: 9, entity: 'fuel_entry', op: 'delete', id: UUID2 },
+                ],
+            }),
+        },
+        deviceId: 'dev-1',
+        onApply: (change) => new Promise((resolve) => {
+            // Escritura en IndexedDB simulada: tarda, pero pull la espera.
+            setTimeout(() => { applied.push(change); resolve(); }, 5);
+        }),
+    });
+    await engine.pull();
+    // En orden, ambos aplicados y el cursor solo al final.
+    assert.deepEqual(applied.map(c => c.seq), [8, 9]);
+    assert.equal(engine.status().cursor, 9);
+});
+
 test('localStorageAdapter: persiste meta y cola, tolera storage bloqueado', () => {
     const backing = new Map();
     const storage = { getItem: k => backing.get(k) ?? null, setItem: (k, v) => backing.set(k, v), removeItem: k => backing.delete(k) };
@@ -194,13 +227,18 @@ test('localStorageAdapter: persiste meta y cola, tolera storage bloqueado', () =
     assert.equal(adapter.getMeta('cursor'), 15);
     const engine = createSyncEngine({
         adapter,
-        transport: okTransport({ accepted: 1, conflicts: [], rejected: [], cursor: 20 }),
+        transport: okTransport(
+            { accepted: 1, conflicts: [], rejected: [], cursor: 20 },
+            { items: [], cursor: 20 },
+        ),
         deviceId: 'dev-1',
     });
     engine.enqueue({ entity: 'customer', id: UUID, data: { name: 'Juan' } });
     assert.equal(adapter.allOps().length, 1);
-    return engine.flush().then(() => {
+    return engine.flush().then(async () => {
         assert.equal(adapter.allOps().length, 0);
+        assert.equal(adapter.getMeta('cursor'), 15); // el push no mueve el cursor
+        await engine.pull(); // el pull sí
         assert.equal(adapter.getMeta('cursor'), 20);
     });
 });

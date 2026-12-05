@@ -1,20 +1,25 @@
 /**
  * PWA de taller — shell v1 (misma-origen contra apps/shop-server).
  *
- * Local-first llega después (IndexedDB + outbox); por ahora todo es en línea.
- * Sin framework ni paso de compilación: vistas como funciones que devuelven
- * HTML escapado. El token y la organización activa viven en localStorage.
+ * Local-first (docs §7): la cola de escritura vive en localStorage (motor
+ * shop-core) y la caché de lectura en IndexedDB, alimentada por /sync/pull.
+ * Sin conexión se sigue consultando y registrando; al volver la red se envía
+ * la cola y se actualiza la caché. Sin framework ni paso de compilación.
  */
 
 /**
- * Módulos puros de shop-core servidos por el propio servidor: ids UUID v7 y
- * motor de sincronización (cola + lotes + reintentos, docs §7.5).
+ * Módulos puros de shop-core servidos por el propio servidor: ids UUID v7,
+ * motor de sincronización (cola + lotes + reintentos) y caché de lectura.
  */
-import { createSyncEngine, localStorageAdapter, uuidv7 } from '/vendor/shop-core/index.js';
+import {
+    createSyncEngine, localStorageAdapter, uuidv7,
+    createReadCache, idbCacheAdapter,
+} from '/vendor/shop-core/index.js';
 
 const TOKEN_KEY = 'shop.token.v1';
 const ORG_KEY = 'shop.org.v1';
 const DEVICE_KEY = 'shop.device.v1';
+const SESSION_KEY = 'shop.session.v1'; // { email, name } para arrancar sin red
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value) => String(value ?? '')
@@ -31,6 +36,10 @@ const state = {
     role: null,
     memberships: [],
     engine: null,
+    syncAdapter: null,
+    cache: null, // caché de lectura (IndexedDB) de la organización activa
+    cacheReady: false,
+    lastSyncedAt: null,
     online: navigator.onLine,
     caches: { fuelTypes: [], maintenanceTypes: [] },
 };
@@ -58,7 +67,8 @@ class ApiError extends Error {
 
 /**
  * Llamada HTTP. Con `sync`, un fallo de red encola la operación en el motor
- * local-first y devuelve `{ queued: true }` en vez de romper la UI.
+ * local-first y devuelve `{ queued: true }` en vez de romper la UI. Los GET
+ * conocidos se sirven desde la caché de lectura cuando no hay red.
  */
 async function api(path, { method = 'GET', body, sync = null } = {}) {
     const headers = {};
@@ -71,6 +81,10 @@ async function api(path, { method = 'GET', body, sync = null } = {}) {
             method, headers, body: body !== undefined ? JSON.stringify(body) : undefined,
         });
     } catch (error) {
+        if (method === 'GET' && state.cache) {
+            const cached = await readOffline(path);
+            if (cached !== null) return cached;
+        }
         if (sync && state.engine) {
             state.engine.enqueue(sync);
             toast('Sin conexión: guardado en la cola local');
@@ -84,7 +98,181 @@ async function api(path, { method = 'GET', body, sync = null } = {}) {
         if (res.status === 401) logout();
         throw new ApiError(payload, res.status);
     }
+    // Respuestas reutilizables sin red: catálogos y métricas por vehículo.
+    if (method === 'GET' && state.cache) {
+        if (path === '/catalogs/fuel-types') await state.cache.putComputed('catalogs.fuel', payload);
+        else if (path === '/catalogs/maintenance-types') await state.cache.putComputed('catalogs.maintenance', payload);
+        else if (/^\/vehicles\/[\w-]+\/metrics$/.test(path)) {
+            await state.cache.putComputed(`metrics.${path.split('/')[2]}`, payload);
+        }
+    }
+    // Toda mutación exitosa cambia change_log en el servidor: un instante
+    // después traemos el pull para proyectarlo en la caché local.
+    if (method !== 'GET' && res.ok) scheduleCacheRefresh();
     return payload;
+}
+
+let cacheRefreshTimer = null;
+function scheduleCacheRefresh(delay = 400) {
+    if (!state.cache || !state.online) return;
+    clearTimeout(cacheRefreshTimer);
+    cacheRefreshTimer = setTimeout(() => refreshCache(), delay);
+}
+
+// ------------------------------------------------------------------ lecturas sin red
+
+/**
+ * Reconstruye la respuesta de un GET desde la caché de lectura. Devuelve
+ * `null` si la ruta no tiene equivalente local (y la llamada debe fallar).
+ * Las formas de respuesta replican las del servidor (docs §8).
+ */
+async function readOffline(path) {
+    if (!state.cache) return null;
+    const [route, query = ''] = path.split('?');
+    const params = new URLSearchParams(query);
+    const limit = Number(params.get('limit')) || 50;
+    const vehicleId = params.get('vehicle');
+
+    if (route === '/vehicles') {
+        const q = (params.get('q') ?? '').toLowerCase();
+        let rows = await state.cache.list('vehicle', { sortBy: 'updatedAt', limit: 200 });
+        if (q) rows = rows.filter(v => [v.plate, v.vin, v.make, v.model]
+            .some(f => String(f ?? '').toLowerCase().includes(q)));
+        return { items: rows, total: rows.length };
+    }
+    const vehicleMatch = route.match(/^\/vehicles\/([\w-]+)$/);
+    if (vehicleMatch) {
+        const vehicle = await state.cache.get('vehicle', vehicleMatch[1]);
+        return vehicle ? { vehicle } : null;
+    }
+    if (/^\/vehicles\/[\w-]+\/timeline$/.test(route)) {
+        return { items: await offlineTimeline(route.split('/')[2], limit) };
+    }
+    if (/^\/vehicles\/[\w-]+\/metrics$/.test(route)) {
+        const id = route.split('/')[2];
+        // Recalcular desde las stores es más fresco que el último blob
+        // guardado (las stores se actualizan con cada pull).
+        if (await state.cache.get('vehicle', id)) {
+            return { metrics: await offlineMetrics(id) };
+        }
+        return await state.cache.getComputed(`metrics.${id}`);
+    }
+    const costRoutes = {
+        '/fuel-entries': ['fuel_entry', 'filledAt'],
+        '/expenses': ['expense', 'incurredAt'],
+        '/maintenance-plans': ['maintenance_plan', 'updatedAt'],
+        '/maintenance-records': ['maintenance_record', 'performedAt'],
+    };
+    if (costRoutes[route] && vehicleId) {
+        const [entity, sortBy] = costRoutes[route];
+        const items = await state.cache.list(entity, { filter: { vehicleId }, sortBy, limit });
+        return { items };
+    }
+    if (route === '/catalogs/fuel-types') {
+        return await state.cache.getComputed('catalogs.fuel');
+    }
+    if (route === '/catalogs/maintenance-types') {
+        return await state.cache.getComputed('catalogs.maintenance');
+    }
+    return null;
+}
+
+/** Línea de tiempo unificada desde las stores (misma forma que el servidor). */
+async function offlineTimeline(vehicleId, limit = 50) {
+    const rows = [];
+    const push = async (entity, kind, map) => {
+        for (const row of await state.cache.list(entity, { filter: { vehicleId }, sortBy: 'createdAt', direction: 'asc' })) {
+            rows.push({ kind, id: row.id, ...map(row) });
+        }
+    };
+    await push('fuel_entry', 'fuel', r => ({
+        occurredAt: r.filledAt, odometerM: r.odometerM, amountCents: r.totalCents,
+        currency: r.currency, volumeMl: r.volumeMl, label: null, detail: r.station,
+    }));
+    await push('expense', 'expense', r => ({
+        occurredAt: r.incurredAt, odometerM: r.odometerM, amountCents: r.amountCents,
+        currency: r.currency, volumeMl: null, label: r.category, detail: r.vendor,
+    }));
+    await push('maintenance_record', 'maintenance', r => ({
+        occurredAt: r.performedAt, odometerM: r.odometerM, amountCents: r.totalCents,
+        currency: r.currency, volumeMl: null, label: 'Mantenimiento', detail: r.vendor,
+    }));
+    rows.sort((a, b) => (a.occurredAt < b.occurredAt ? 1 : a.occurredAt > b.occurredAt ? -1
+        : String(a.id) < String(b.id) ? -1 : 1));
+    return rows.slice(0, limit);
+}
+
+/** Métricas recalculadas en el cliente (misma forma que el servidor). */
+async function offlineMetrics(vehicleId) {
+    const [fuel, expenses, records, plans, vehicle] = await Promise.all([
+        state.cache.list('fuel_entry', { filter: { vehicleId }, sortBy: 'filledAt', direction: 'asc' }),
+        state.cache.list('expense', { filter: { vehicleId } }),
+        state.cache.list('maintenance_record', { filter: { vehicleId } }),
+        state.cache.list('maintenance_plan', { filter: { vehicleId } }),
+        state.cache.get('vehicle', vehicleId),
+    ]);
+
+    const byCurrency = (pick) => {
+        const map = new Map();
+        for (const list of [fuel, expenses, records]) {
+            for (const row of list) {
+                const key = row.currency ?? '—';
+                map.set(key, (map.get(key) ?? 0) + Number(pick(row) ?? 0));
+            }
+        }
+        return [...map.keys()].sort().map(currency => {
+            const fuelCents = fuel.filter(r => (r.currency ?? '—') === currency)
+                .reduce((sum, r) => sum + Number(r.totalCents ?? 0), 0);
+            const expenseCents = expenses.filter(r => (r.currency ?? '—') === currency)
+                .reduce((sum, r) => sum + Number(r.amountCents ?? 0), 0);
+            const maintenanceCents = records.filter(r => (r.currency ?? '—') === currency)
+                .reduce((sum, r) => sum + Number(r.totalCents ?? 0), 0);
+            return { currency, fuelCents, expenseCents, maintenanceCents, totalCents: fuelCents + expenseCents + maintenanceCents };
+        });
+    };
+
+    // Consumo entre llenados completos (mismo criterio que el servidor).
+    const fulls = fuel.filter(r => r.isFull === true);
+    let consumption = null;
+    if (fulls.length >= 2) {
+        const first = fulls[0];
+        const last = fulls[fulls.length - 1];
+        const distanceM = Number(last.odometerM) - Number(first.odometerM);
+        const litersAfterFirst = fuel
+            .filter(r => r.filledAt > first.filledAt
+                || (r.filledAt === first.filledAt && Number(r.odometerM) > Number(first.odometerM)))
+            .reduce((sum, r) => sum + Number(r.volumeMl ?? 0), 0) / 1000;
+        if (distanceM > 0 && litersAfterFirst > 0) {
+            consumption = {
+                distanceM,
+                liters: Number(litersAfterFirst.toFixed(3)),
+                litersPer100km: Number((litersAfterFirst / (distanceM / 1000) * 100).toFixed(2)),
+            };
+        }
+    }
+
+    // Próximos servicios: planes vencidos o por vencer (30 días / 1000 km).
+    const nowMs = Date.now();
+    const lookaheadDays = 30;
+    const lookaheadKm = 1000;
+    const upcoming = plans.filter(p => (p.active ?? true) && (
+        (p.nextDueM != null && vehicle?.odometerCurrentM != null
+            && p.nextDueM <= vehicle.odometerCurrentM + lookaheadKm)
+        || (p.nextDueAt != null && Date.parse(p.nextDueAt) <= nowMs + lookaheadDays * 86400000)
+    ));
+
+    return {
+        totals: byCurrency(r => r.totalCents ?? r.amountCents),
+        fuel: {
+            count: fuel.length,
+            fullFillups: fulls.length,
+            volumeMl: fuel.reduce((sum, r) => sum + Number(r.volumeMl ?? 0), 0),
+            consumption,
+        },
+        expenseCount: expenses.length,
+        maintenanceCount: records.length,
+        upcoming,
+    };
 }
 
 const toast = (message, bad = false) => {
@@ -107,7 +295,8 @@ const banner = (message) => {
 
 function logout() {
     state.token = null; state.orgId = null; state.user = null; state.role = null;
-    state.engine = null;
+    state.engine = null; state.syncAdapter = null;
+    state.cache = null; state.cacheReady = false; state.lastSyncedAt = null;
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(ORG_KEY);
     renderAuth();
@@ -143,24 +332,126 @@ async function enterApp() {
     });
     $('#screen-auth').hidden = true;
     $('#screen-app').hidden = false;
-    state.caches.fuelTypes = (await api('/catalogs/fuel-types')).items;
-    state.caches.maintenanceTypes = (await api('/catalogs/maintenance-types')).items;
+    // Datos de sesión para poder arrancar sin red en la próxima visita.
+    localStorage.setItem(SESSION_KEY, JSON.stringify({
+        email: state.user.email,
+        name: state.user.name ?? '',
+        role: state.role,
+        orgName: me.memberships.find(m => m.orgId === state.orgId)?.orgName ?? '',
+    }));
 
-    // Motor de sincronización por organización: cola en localStorage, cursor
-    // propio y reintentos exponenciales (docs §7.5).
+    state.caches.fuelTypes = [];
+    state.caches.maintenanceTypes = [];
+    try {
+        state.caches.fuelTypes = (await api('/catalogs/fuel-types')).items;
+        state.caches.maintenanceTypes = (await api('/catalogs/maintenance-types')).items;
+    } catch { /* offline: readOffline las sirve desde la caché en cada vista */ }
+
+    await setupLocalFirst();
+    updateSyncBadge();
+    flushSync({ silent: true });
+    refreshCache();
+    route();
+}
+
+/**
+ * Motor de sincronización + caché de lectura de la organización activa.
+ * Compartido por el arranque normal y el arranque sin red.
+ */
+async function setupLocalFirst() {
+    // Motor: cola en localStorage, cursor propio y reintentos (docs §7.5).
+    state.syncAdapter = localStorageAdapter(localStorage, { key: `shop.sync.${state.orgId}` });
     state.engine = createSyncEngine({
-        adapter: localStorageAdapter(localStorage, { key: `shop.sync.${state.orgId}` }),
+        adapter: state.syncAdapter,
         transport: {
             push: (batch) => api('/sync/push', { method: 'POST', body: batch }),
             pull: (since, limit) => api(`/sync/pull?since=${since}&limit=${limit}`),
         },
         deviceId: deviceId(),
         onEvent: onSyncEvent,
-        onApply: () => { /* la vista se refresca por REST tras el flush */ },
+        // Cada cambio del pull se proyecta en la caché de lectura (IndexedDB).
+        onApply: (change) => state.cache ? state.cache.apply(change) : undefined,
     });
+
+    // Caché de lectura por organización; si IndexedDB falla, la app sigue
+    // funcionando en línea (solo pierde las lecturas sin conexión).
+    try {
+        state.cache = createReadCache({
+            adapter: idbCacheAdapter({ name: `shop.cache.v1.${state.orgId}` }),
+        });
+        state.lastSyncedAt = await state.cache.getMeta('syncedAt', null);
+        await alignCursors();
+        state.cacheReady = true;
+    } catch {
+        state.cache = null;
+        state.cacheReady = false;
+    }
+}
+
+/** Arranque sin red: sesión y rol guardados, datos desde la caché local. */
+async function enterOffline() {
+    let session = null;
+    try { session = JSON.parse(localStorage.getItem(SESSION_KEY)) ?? null; } catch { session = null; }
+    if (!session?.role) { renderAuth(); banner('Sin conexión: inicia sesión cuando tengas red'); return; }
+
+    state.user = { email: session.email, name: session.name };
+    state.role = session.role;
+    $('#org-name').textContent = session.orgName ?? '';
+    $('#user-name').textContent = state.user.name || state.user.email;
+    $('#user-role').textContent = state.role ?? '';
+    document.querySelectorAll('[data-cap]').forEach(el => {
+        el.hidden = !can(el.dataset.cap);
+    });
+    $('#screen-auth').hidden = true;
+    $('#screen-app').hidden = false;
+
+    state.caches.fuelTypes = [];
+    state.caches.maintenanceTypes = [];
+    await setupLocalFirst();
+    // Los catálogos de la caché alimentan los formularios de esta sesión.
+    const [fuel, maintenance] = await Promise.all([
+        readOffline('/catalogs/fuel-types').catch(() => null),
+        readOffline('/catalogs/maintenance-types').catch(() => null),
+    ]);
+    state.caches.fuelTypes = fuel?.items ?? [];
+    state.caches.maintenanceTypes = maintenance?.items ?? [];
+
     updateSyncBadge();
-    flushSync({ silent: true });
+    toast('Sin conexión: mostrando los datos guardados en este dispositivo', true);
     route();
+}
+
+/**
+ * El cursor local debe decir "última seq aplicada a la caché". Si difiere del
+ * del motor (una store se limpió, o localStorage se vació), se retrocede al
+ * menor: reaplicar es idempotente y reconstruye lo que falte.
+ */
+async function alignCursors() {
+    const cacheCursor = await state.cache.getCursor();
+    const engineCursor = state.engine.status().cursor;
+    if (cacheCursor !== engineCursor) {
+        state.syncAdapter.setMeta('cursor', Math.min(cacheCursor, engineCursor));
+    }
+}
+
+/**
+ * Aplica /sync/pull página a página hasta alcanzar al servidor. Idempotente:
+ * se puede llamar tras cada flush o al volver a primer plano.
+ */
+async function refreshCache() {
+    if (!state.engine || !state.online || !state.cache) return;
+    try {
+        for (let page = 0; page < 400; page++) {
+            const res = await state.engine.pull({ limit: 500 });
+            if (!res?.items?.length) break;
+        }
+        const cursor = state.engine.status().cursor;
+        await state.cache.setCursor(cursor);
+        state.lastSyncedAt = new Date().toISOString();
+        await state.cache.setMeta('syncedAt', state.lastSyncedAt);
+        state.cacheReady = true;
+    } catch { /* sin red: se reintenta en el próximo flush/visibility */ }
+    updateSyncBadge();
 }
 
 // ------------------------------------------------------------------ sincronización
@@ -179,27 +470,29 @@ function updateSyncBadge() {
     if (!el) return;
     if (!state.engine) { el.hidden = true; return; }
     const { pending } = state.engine.status();
+    const lastSync = state.lastSyncedAt
+        ? `última sincronización ${new Date(state.lastSyncedAt).toLocaleString('es')}` : '';
     el.hidden = false;
     el.classList.toggle('offline', !state.online);
     if (!state.online) {
         el.textContent = 'Sin conexión';
-        el.title = pending ? `${pending} cambio(s) en cola` : '';
+        el.title = `${pending ? `${pending} cambio(s) en cola · ` : ''}${lastSync || 'sin datos guardados'}`;
     } else if (pending > 0) {
         el.textContent = `${pending} pendiente${pending === 1 ? '' : 's'}`;
         el.title = 'Cambios guardados localmente; se envían al recuperar conexión';
     } else {
         el.textContent = 'Sincronizado';
-        el.title = '';
+        el.title = lastSync;
     }
 }
 
-/** Vacía la cola y avanza el cursor del servidor. */
+/** Vacía la cola y actualiza la caché de lectura con el pull. */
 async function flushSync({ silent = false } = {}) {
     if (!state.engine || !state.online) { updateSyncBadge(); return; }
     try {
         const before = state.engine.pending();
         const res = await state.engine.flush({ force: true });
-        await state.engine.pull().catch(() => {});
+        await refreshCache();
         if (!silent && res.flushed > 0) {
             toast(`Sincronizados ${res.flushed} cambio(s)`);
             route();
@@ -325,7 +618,7 @@ function timelineTable(items) {
         ${items.map(i => `
         <tr>
           <td>${fmtDate(i.occurredAt)}</td>
-          <td><span class="tag">${esc(kindLabel(i.kind))}</span></td>
+          <td><span class="tag">${esc(kindLabel[i.kind] ?? i.kind)}</span></td>
           <td>${esc(i.label || i.detail || '—')}</td>
           <td class="num">${fmtKm(i.odometerM)}</td>
           <td class="num">${fmtMoney(i.amountCents, i.currency)}</td>
@@ -854,6 +1147,11 @@ if ('serviceWorker' in navigator) {
 
 if (state.token) {
     afterLogin().catch((err) => {
+        // Sin red pero con sesión guardada y caché: arranque offline.
+        if (!(err instanceof ApiError) && state.orgId) {
+            enterOffline();
+            return;
+        }
         if (err instanceof ApiError && (err.status === 401 || err.code === 'org_required')) {
             if (err.status === 401) logout();
         }

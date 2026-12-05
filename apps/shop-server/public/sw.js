@@ -1,12 +1,18 @@
 /**
- * Service Worker mínimo de la PWA de taller (fase 3.3).
+ * Service Worker de la PWA de taller.
  *
- * Cachea solo el shell estático (mismo origen, sin /api): la app arranca sin
- * red, pero los datos todavía no se guardan localmente — eso llega con la
- * fase de IndexedDB + outbox. Nunca se cachea la API ni /health.
+ * Precachea el shell estático Y los módulos puros de /vendor/shop-core/ que
+ * importa app.js, para que el arranque sin red funcione de verdad. Los datos
+ * nunca pasan por aquí: escrituras por la cola del motor y lecturas por la
+ * caché de lectura (IndexedDB). Nunca se cachea la API ni /health.
  */
-const CACHE = 'shop-shell-v1';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
+const CACHE = 'shop-shell-v2';
+const SHELL = [
+    '/', '/index.html', '/styles.css', '/app.js', '/icon.svg', '/manifest.webmanifest',
+    '/vendor/shop-core/index.js', '/vendor/shop-core/ids.js', '/vendor/shop-core/roles.js',
+    '/vendor/shop-core/validate.js', '/vendor/shop-core/sync.js',
+    '/vendor/shop-core/readcache.js', '/vendor/shop-core/schemas.js',
+];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));

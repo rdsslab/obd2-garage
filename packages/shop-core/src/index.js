@@ -20,6 +20,10 @@ export {
 } from './sync.js';
 
 export {
+    READ_ENTITIES, memoryCacheAdapter, idbCacheAdapter, createReadCache,
+} from './readcache.js';
+
+export {
     ORG_PLANS, VEHICLE_STATUSES, UNIT_SYSTEMS, MEMBER_ROLES,
     MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH,
     MAINTENANCE_CATEGORIES,
