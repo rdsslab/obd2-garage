@@ -24,6 +24,15 @@ export {
 } from './readcache.js';
 
 export {
+    QR_MAX_BYTES, qrMatrix, qrSvg,
+} from './qr.js';
+
+export {
+    PAIRING_ALPHABET, PAIRING_CODE_LENGTH, PAIRING_TTL_MS, PAIRING_MAX_ATTEMPTS,
+    LINK_PERMISSIONS, createPairingCode, normalizePairingCode, normalizePermissions,
+} from './pairing.js';
+
+export {
     ORG_PLANS, VEHICLE_STATUSES, UNIT_SYSTEMS, MEMBER_ROLES,
     MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH,
     MAINTENANCE_CATEGORIES,

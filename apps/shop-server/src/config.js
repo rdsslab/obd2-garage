@@ -37,6 +37,7 @@ export function loadConfig(env = process.env) {
         // 5 MB: los lotes de sincronización admiten hasta 5 MB (docs §7.2).
         maxBodyBytes: int(env.MAX_BODY_BYTES, 5 * 1024 * 1024),
         loginAttemptsPerMinute: int(env.LOGIN_ATTEMPTS_PER_MINUTE, 20),
+        pairingAttemptsPerMinute: int(env.PAIRING_ATTEMPTS_PER_MINUTE, 30),
     };
 
     if (isProd && !config.jwtKey) {

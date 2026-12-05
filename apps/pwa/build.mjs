@@ -55,6 +55,10 @@ html = html.replace('<link rel="icon" href="src/icon.svg" type="image/svg+xml">'
     '  <link rel="manifest" href="manifest.webmanifest">',
     '  <meta name="description" content="Diagnóstico OBD2 / KWP2000 con un ELM327 por Web Serial (Bluetooth o USB)">',
 ].join('\n'));
+// Versión de la app para el panel de conexión (docs §7.6): la versión del
+// paquete identifica la compilación publicada (el hash del SW versiona la caché).
+const pkg = JSON.parse(await readFile(path.join(here, 'package.json'), 'utf8'));
+html = html.replace('</head>', `  <meta name="app-version" content="${pkg.version}">\n</head>`);
 await writeFile(path.join(dist, 'index.html'), html);
 
 // 3. Offline cache: list every file and version the cache by content hash

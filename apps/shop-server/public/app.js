@@ -13,13 +13,16 @@
  */
 import {
     createSyncEngine, localStorageAdapter, uuidv7,
-    createReadCache, idbCacheAdapter,
+    createReadCache, idbCacheAdapter, qrSvg,
 } from '/vendor/shop-core/index.js';
 
 const TOKEN_KEY = 'shop.token.v1';
 const ORG_KEY = 'shop.org.v1';
 const DEVICE_KEY = 'shop.device.v1';
 const SESSION_KEY = 'shop.session.v1'; // { email, name } para arrancar sin red
+
+/** PWA personal donde aterriza el QR de emparejamiento (docs §7.6). */
+const PERSONAL_APP_URL = 'https://rdsslab.github.io/obd2-garage/';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value) => String(value ?? '')
@@ -41,8 +44,12 @@ const state = {
     cacheReady: false,
     lastSyncedAt: null,
     online: navigator.onLine,
+    appVersion: null, // de /health; se muestra en el panel de vinculación
     caches: { fuelTypes: [], maintenanceTypes: [] },
 };
+
+// Versión servida (misma para app y API: mismo despliegue).
+fetch('/health').then(r => r.json()).then(h => { state.appVersion = h.version ?? null; }).catch(() => {});
 
 /** Identificador estable del dispositivo para /sync/push. */
 const deviceId = () => {
@@ -629,6 +636,86 @@ function timelineTable(items) {
 
 const kindLabel = { fuel: 'Combustible', expense: 'Gasto', maintenance: 'Mantenimiento' };
 
+// ------------------------------------------------------------------ vinculación (docs §7.6)
+
+const PERM_LABELS = {
+    fuel: 'Combustible', expenses: 'Gastos', maintenance: 'Mantenimiento',
+    dtc: 'DTC', recordings: 'Grabaciones', attachments: 'Adjuntos',
+};
+const permsText = (permissions) => Object.entries(permissions ?? {})
+    .filter(([, on]) => on)
+    .map(([key]) => PERM_LABELS[key] ?? key).join(', ') || 'nada autorizado';
+
+const LINK_STATUS_LABEL = { pending: 'pendiente', active: 'activo', revoked: 'revocado' };
+
+/** Tarjeta de emparejamiento: código + QR + vínculos del vehículo. */
+function pairingCard(vehicleId, linksData) {
+    const links = linksData.items ?? [];
+    const version = state.appVersion ? `<span class="tag">app v${esc(state.appVersion)}</span>` : '';
+    return `
+    <div class="card" id="card-pairing" data-vehicle="${esc(vehicleId)}">
+      <h2>Vinculación con la app del cliente ${version}</h2>
+      <p class="muted">Genera un código de 8 caracteres (caduca en 10 minutos, un solo uso) y compártelo
+        como QR o por teléfono. El cliente elige qué autoriza subir.</p>
+      ${can('vehicle.update') ? `
+      <button class="primary small" id="pairing-generate">Generar código de emparejamiento</button>
+      <div id="pairing-result" style="margin-top:12px"></div>` : ''}
+      ${links.length ? `
+      <h3 style="margin-top:16px">Vínculos</h3>
+      <table>
+        <thead><tr><th>Estado</th><th>Permisos</th><th>Aceptado</th><th></th></tr></thead>
+        <tbody>
+          ${links.map(l => `
+          <tr>
+            <td><span class="tag ${l.status === 'active' ? '' : l.status === 'pending' ? '' : 'archived'}">${LINK_STATUS_LABEL[l.status] ?? esc(l.status)}</span></td>
+            <td class="muted">${esc(permsText(l.permissions))}</td>
+            <td>${fmtDate(l.acceptedAt)}</td>
+            <td class="row-actions">${can('vehicle.archive') && l.status !== 'revoked'
+                ? `<button class="ghost small" data-revoke-link="${esc(l.id)}">✕</button>` : ''}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>` : ''}
+    </div>`;
+}
+
+function bindPairing(vehicleId) {
+    const card = $('#card-pairing');
+    if (!card) return;
+
+    $('#pairing-generate')?.addEventListener('click', async () => {
+        const btn = $('#pairing-generate');
+        btn.disabled = true;
+        try {
+            const res = await api(`/vehicles/${vehicleId}/pairing-code`, { method: 'POST' });
+            const url = `${PERSONAL_APP_URL}?vinculo=${res.code}&servidor=${encodeURIComponent(location.origin)}`;
+            const minutes = Math.max(1, Math.round((Date.parse(res.expiresAt) - Date.now()) / 60000));
+            $('#pairing-result').innerHTML = `
+            <div class="grid cols-2">
+              <div style="text-align:center">${qrSvg(url, { scale: 4, border: 2, className: 'qr' })}</div>
+              <div>
+                <p class="muted">Código para la app del cliente:</p>
+                <p id="pairing-code" style="font-size:28px;font-weight:700;letter-spacing:4px">${esc(res.code)}</p>
+                <p class="muted">Caduca en ${minutes} min y es de un solo uso. El QR abre la PWA personal
+                  con el código y este servidor ya rellenados.</p>
+              </div>
+            </div>`;
+            btn.disabled = false;
+        } catch (err) {
+            btn.disabled = false;
+            banner(describeError(err));
+        }
+    });
+
+    card.querySelectorAll('[data-revoke-link]').forEach(btn => btn.addEventListener('click', async () => {
+        if (!confirm('¿Revocar el vínculo? El cliente conservará su copia local.')) return;
+        try {
+            await api(`/vehicle-links/${btn.dataset.revokeLink}`, { method: 'DELETE' });
+            toast('Vínculo revocado');
+            route();
+        } catch (err) { banner(describeError(err)); }
+    }));
+}
+
 async function viewVehicle(id) {
     let vehicle, metrics, timeline;
     try {
@@ -652,6 +739,7 @@ async function viewVehicle(id) {
     const totals = metrics.totals.map(t => metricCard(
         `Total ${t.currency}`, fmtMoney(t.totalCents, t.currency))).join('');
 
+    const linksData = await api(`/vehicle-links?vehicle=${id}`).catch(() => ({ items: [] }));
     $('#view').innerHTML = `
     <div class="card">
       <a href="#/vehicles">← Vehículos</a>
@@ -672,6 +760,7 @@ async function viewVehicle(id) {
       <h2>Línea de tiempo</h2>
       ${timelineTable(timeline)}
     </div>
+    ${pairingCard(id, linksData)}
     <div class="grid cols-2">
       <div class="card">
         <h2>Combustible</h2>
@@ -702,6 +791,7 @@ async function viewVehicle(id) {
             route();
         } catch (err) { banner(describeError(err)); }
     });
+    bindPairing(id);
     bindFuelForm(id);
     bindExpenseForm(id);
     bindPlanAndRecordForms(id);

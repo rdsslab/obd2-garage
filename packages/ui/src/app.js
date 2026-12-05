@@ -14,6 +14,7 @@ import { startCalibration } from './calibration-ui.js';
 import { startTrips } from './trip-ui.js';
 import { startCharts } from './charts-ui.js';
 import { startFuelUI } from './fuel-ui.js';
+import { startShopLink, appVersion } from './shop-link.js';
 import { sortFields, sensorZone } from './sensor-meta.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,6 +100,7 @@ export function startApp(client) {
         $('sMode').textContent = t(`mode.${state.mode}`) !== `mode.${state.mode}` ? t(`mode.${state.mode}`) : '—';
         $('sProfile').textContent = state.profile || '—';
         $('sVolt').textContent = state.voltage != null ? `${state.voltage} V` : '—';
+        $('sApp').textContent = appVersion();
         $('connError').hidden = !state.error;
         $('connError').textContent = state.status === 'reconnecting'
             ? `${state.error || t('conn.reconnectLost')}${t('conn.reconnectHint')}`
@@ -399,6 +401,9 @@ export function startApp(client) {
         // anterior y se abre otra etiquetada con el vehículo nuevo.
         onVehicleChange: () => { if (trips?.backend?.status?.recording) trips.restart(); },
     });
+    // Panel de conexión con el taller (emparejamiento por código/QR). Solo
+    // en la PWA personal: el tarjeta va oculta en el HTML compartido.
+    startShopLink({ toast });
     const sensorSettings = startSensorSettings({
         onChange: (cfg) => { display = cfg; rebuildLive(); },
     });

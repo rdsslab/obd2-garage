@@ -10,7 +10,7 @@
  * guarda qué versión tiene la base.
  */
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /**
  * Catálogos globales (org_id NULL) con UUID fijos: idempotentes y estables
@@ -332,6 +332,32 @@ export const MIGRATIONS = [
                 created_at TEXT NOT NULL
             )`,
             `CREATE INDEX IF NOT EXISTS idx_sync_operation_org ON sync_operation (org_id, created_at)`,
+        ],
+    },
+    {
+        version: 4,
+        statements: [
+            // Emparejamiento PWA personal ↔ taller (docs §4.2 y §7.6). El
+            // código de 8 caracteres nunca se guarda: solo su HMAC. `expires_at`
+            // aplica al código pendiente; `attempts` limita la fuerza bruta.
+            `CREATE TABLE IF NOT EXISTS vehicle_link (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL,
+                vehicle_id TEXT NOT NULL,
+                customer_user_id TEXT,
+                code_hash TEXT,
+                permissions_json TEXT,
+                status TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                created_by TEXT,
+                created_at TEXT NOT NULL,
+                expires_at TEXT,
+                accepted_at TEXT,
+                revoked_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_vehicle_link_org ON vehicle_link (org_id, status)`,
+            `CREATE INDEX IF NOT EXISTS idx_vehicle_link_vehicle ON vehicle_link (org_id, vehicle_id)`,
+            `CREATE INDEX IF NOT EXISTS idx_vehicle_link_code ON vehicle_link (code_hash)`,
         ],
     },
 ];

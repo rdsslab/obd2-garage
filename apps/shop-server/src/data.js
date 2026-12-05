@@ -13,6 +13,7 @@ import { mapRow, buildAssignments, plain } from './data-utils.js';
 import { withCatalogs } from './data-catalogs.js';
 import { withBook } from './data-book.js';
 import { withSync } from './data-sync.js';
+import { withLinks } from './data-links.js';
 
 export function createStore(db) {
     const store = {};
@@ -391,6 +392,7 @@ export function createStore(db) {
     withCatalogs(store, db);
     withBook(store, db);
     withSync(store, db);
+    withLinks(store, db);
 
     store.db = db;
     return store;

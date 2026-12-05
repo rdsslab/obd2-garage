@@ -196,6 +196,16 @@ y la lista de vehículos, la ficha (línea de tiempo, métricas) y los
 formularios muestran los datos de la última sincronización. Solo Ajustes
 (miembros, ubicaciones) exige conexión.
 
+**Emparejamiento con la app del cliente:** en la ficha de cada vehículo,
+«Generar código de emparejamiento» produce un código de 8 caracteres (10 min,
+un solo uso) con QR. El cliente lo acepta desde la PWA personal (tarjeta
+«Taller» del panel de conexión) sin crear cuenta y elige qué autoriza subir
+(hoy el consentimiento queda registrado; la subida de DTC/grabaciones llega
+con la fase de diagnóstico). Para que la PWA personal publicada alcance al
+servidor, configúrale `CORS_ORIGINS` con su origen, p. ej.
+`CORS_ORIGINS=https://rdsslab.github.io`. Los vínculos se revocan desde la
+ficha (admin) o desde la app del cliente.
+
 Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
 `CORS_ORIGINS`, `MAX_BODY_BYTES`, `LOGIN_ATTEMPTS_PER_MINUTE`. Rutas base:
 `/api/obd2-garage/...` (con sufijo de entorno opcional, p. ej.

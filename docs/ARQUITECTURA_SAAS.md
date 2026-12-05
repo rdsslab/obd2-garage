@@ -667,6 +667,31 @@ Reglas del cliente (implementadas en `createReadCache` + PWA de taller):
 
 El código se guarda como hash; nunca en claro.
 
+Implementación (fase 3.6):
+
+- Código de 8 caracteres sin ambigüedads (sin `0/O`, `1/I/L`, alfabeto de 31),
+  generado en el servidor con `crypto` y guardado como **HMAC-SHA256** con
+  `JWT_KEY` de pepper. Tabla `vehicle_link` (esquema v4) con `expires_at` y
+  contador `attempts` (máximo 5 por código) y límite por IP de 30/min.
+- Genera el código quien puede editar el vehículo (`vehicle.update`, técnico+);
+  un código nuevo por vehículo revoca el pendiente anterior.
+- **Aceptación sin cuenta**: `POST /vehicle-links/accept` es público (limitado)
+  y devuelve un **JWT de vínculo** (`typ: 'link'`, sub = id del vínculo,
+  TTL 365 días) que solo abre `GET /link/me`, `PATCH /vehicle-links/:id`
+  (propios permisos) y `DELETE /vehicle-links/:id` (revocarse). NO abre rutas
+  de organización ni sync. Desde el taller, PATCH/DELETE exigen
+  `vehicle.archive` (owner/admin); un member `customer` solo lista vínculos
+  de sus vehículos.
+- Contenido del QR: `<URL PWA personal>?vinculo=CÓDIGO&servidor=<origen
+  taller>`. La PWA personal (tarjeta «Taller» en el panel de conexión) abre
+  el diálogo precargado; el taller debe permitir ese origen en `CORS_ORIGINS`.
+- El panel de conexión muestra siempre la **versión de la app**
+  (`<meta name="app-version">` inyectada por el build; la PWA de taller la
+  toma de `/health`). También se muestra en la tarjeta de vinculación.
+- La subida real de DTC/anomalías/grabaciones llega con las tablas de
+  diagnóstico (fase 4): el token de vínculo y `permissions_json` ya son el
+  control de acceso de esas rutas.
+
 ---
 
 ## 8. Catálogo de endpoints
@@ -1070,7 +1095,19 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   en el cliente, catálogos. Probado en Chromium real (recarga con red emulada
   caída a nivel de navegador). `/sync/snapshot` sigue pendiente como
   optimización (la repetición del pull lo sustituye).
-- [ ] Emparejamiento por código/QR.
+- [x] Emparejamiento por código/QR (esquema v4, `vehicle_link`): código de 8
+  caracteres sin ambigüedades, HMAC con pepper, TTL 10 min, un solo uso,
+  límites de intentos (por código y por IP). QR generado en el navegador con
+  `qrMatrix`/`qrSvg` en shop-core (sin dependencias, byte mode, EC L, v1–5).
+  Aceptación SIN cuenta con JWT de vínculo (`typ: 'link'`) acotado a un
+  vehículo; consentimiento granular (`permissions_json`), cambio de permisos
+  y revocación (por el propio cliente o admin/owner). Tarjeta «Taller» en la
+  PWA personal con arranque desde el QR (`?vinculo=…&servidor=…`). La subida
+  real de datos llega con las tablas de diagnóstico (fase 4).
+- [x] Versión de app en el panel de conexión: la PWA personal la inyecta el
+  build (`<meta name="app-version">`, paquete) y la PWA de taller la toma de
+  `/health` (versión del paquete del servidor); se muestra en el panel de
+  conexión («Sesión» y tarjeta «Taller») y en la tarjeta de vinculación.
 
 ### Fase 4 — Taller completo
 

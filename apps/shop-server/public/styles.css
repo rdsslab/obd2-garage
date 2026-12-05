@@ -56,6 +56,8 @@ a { color: var(--accent); text-decoration: none; }
 }
 .sync-state::before { content: '●'; font-size: 10px; }
 .sync-state.offline { color: var(--bad); border-color: #fecaca; background: #fef2f2; }
+.qr { display: block; margin: 0 auto; max-width: 220px; width: 100%; height: auto;
+  border: 1px solid var(--line); border-radius: 8px; }
 main { max-width: 1080px; margin: 0 auto; padding: 16px; }
 .banner {
   max-width: 1080px; margin: 12px auto 0; padding: 10px 14px; border-radius: var(--radius);

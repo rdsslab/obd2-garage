@@ -9,6 +9,7 @@
  * y `orgId`. La organización nunca se acepta desde el cuerpo.
  */
 import crypto from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
     can, resolveActiveMembership, canAccessVehicle, slugify,
     validate, withDefaults, ValidationError, uuidv7,
@@ -25,6 +26,12 @@ import { transaction, schemaVersion } from './db.js';
 import { createStore } from './data.js';
 import { registerBookRoutes } from './routes-book.js';
 import { registerSyncRoutes } from './routes-sync.js';
+import { registerLinkRoutes } from './routes-links.js';
+
+/** Versión del paquete para /health y el panel de conexión. */
+const PACKAGE_VERSION = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+).version;
 
 const ENV_SUFFIXES = new Set(['dev', 'qa', 'prd']);
 const BASE_PATH = '/api/obd2-garage';
@@ -80,17 +87,22 @@ function createRouter() {
 export function createApp({ db, config, jwtKey, log = () => {}, store = createStore(db) }) {
     const router = createRouter();
     const loginBuckets = new Map();
+    const pairingBuckets = new Map();
 
-    const consumeLoginAttempt = (ip) => {
+    const makeBucket = (map, ip, limit) => {
         const now = Date.now();
-        const bucket = loginBuckets.get(ip);
+        const bucket = map.get(ip);
         if (!bucket || bucket.resetAt <= now) {
-            loginBuckets.set(ip, { count: 1, resetAt: now + 60_000 });
+            map.set(ip, { count: 1, resetAt: now + 60_000 });
             return true;
         }
         bucket.count += 1;
-        return bucket.count <= Math.max(1, config.loginAttemptsPerMinute);
+        return bucket.count <= Math.max(1, limit);
     };
+
+    const consumeLoginAttempt = (ip) => makeBucket(loginBuckets, ip, config.loginAttemptsPerMinute ?? 20);
+    /** Intentos de aceptar un código de emparejamiento (docs §914). */
+    const consumePairingAttempt = (ip) => makeBucket(pairingBuckets, ip, config.pairingAttemptsPerMinute ?? 30);
 
     // ------------------------------------------------------------- contexto
 
@@ -159,6 +171,28 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
             role: resolved.membership?.role ?? null,
             membership: resolved.membership ?? null,
             memberships,
+        };
+    };
+
+    /**
+     * Token de vínculo (PWA personal): identidad limitada a UN vehículo
+     * activo. No pasa por usuarios ni membresías (docs §7.6).
+     */
+    const authenticateLink = (payload) => {
+        const link = store.getVehicleLinkById(payload.sub);
+        if (!link || link.orgId !== payload.org || link.vehicleId !== payload.veh) {
+            throw unauthorized('El vínculo ya no existe');
+        }
+        if (link.status !== 'active') throw unauthorized('El vínculo ya no está activo');
+        return {
+            authType: 'link',
+            linkId: link.id,
+            orgId: link.orgId,
+            vehicleId: link.vehicleId,
+            role: 'customer',
+            userId: null,
+            user: null,
+            memberships: [],
         };
     };
 
@@ -280,18 +314,36 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
             };
 
             if (route.scope !== 'public') {
-                Object.assign(ctx, authenticate(req));
-                if (route.scope === 'org') {
-                    if (!ctx.orgId) {
-                        if (ctx.memberships.length > 1) {
-                            throw new HttpError(400, 'org_required',
-                                'Elige una organización con la cabecera X-Org-Id',
-                                { organizations: ctx.memberships.map(m => ({ id: m.orgId, name: m.orgName, role: m.role })) });
+                // Token de vínculo (PWA personal): solo rutas 'link' y 'any'.
+                const previewToken = bearerToken(req.headers);
+                const preview = previewToken ? verifyJwt(previewToken, jwtKey) : null;
+                const isLink = preview?.typ === 'link';
+
+                if (route.scope === 'link' || (isLink && route.scope === 'any')) {
+                    if (!isLink) throw unauthorized('Se requiere un token de vínculo');
+                    Object.assign(ctx, authenticateLink(preview));
+                } else if (route.scope === 'any') {
+                    Object.assign(ctx, authenticate(req));
+                    if (!ctx.orgId) throw forbidden('Se requiere una organización activa');
+                } else if (isLink) {
+                    // Los tokens de vínculo NO abren las rutas de organización.
+                    throw unauthorized('Este token solo sirve para el vehículo vinculado');
+                } else {
+                    Object.assign(ctx, authenticate(req));
+                    if (route.scope === 'org') {
+                        if (!ctx.orgId) {
+                            if (ctx.memberships.length > 1) {
+                                throw new HttpError(400, 'org_required',
+                                    'Elige una organización con la cabecera X-Org-Id',
+                                    { organizations: ctx.memberships.map(m => ({ id: m.orgId, name: m.orgName, role: m.role })) });
+                            }
+                            throw forbidden('Se requiere una organización activa');
                         }
-                        throw forbidden('Se requiere una organización activa');
                     }
                 }
-                if (route.capability && !can(ctx.role, route.capability)) {
+                // La matriz de roles aplica al personal; el token de vínculo
+                // decide sus permisos en cada ruta.
+                if (route.capability && ctx.authType !== 'link' && !can(ctx.role, route.capability)) {
                     throw forbidden(`El rol "${ctx.role ?? 'desconocido'}" no puede realizar esta acción`);
                 }
             }
@@ -321,6 +373,7 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
     const health = () => ({
         ok: true,
         service: 'obd2-garage',
+        version: PACKAGE_VERSION,
         schema: schemaVersion(db),
         time: new Date().toISOString(),
     });
@@ -660,6 +713,10 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
     // ------------------------------------------------------------- sincronización
 
     registerSyncRoutes(router, { store, db, audit });
+
+    // ------------------------------------------------- emparejamiento (§7.6)
+
+    registerLinkRoutes(router, { store, db, audit, jwtKey, consumePairingAttempt });
 
     return { handle, store, config, jwtKey, router };
 }
