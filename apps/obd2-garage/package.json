@@ -1,0 +1,53 @@
+{
+  "name": "@obd2/garage",
+  "version": "1.0.0",
+  "description": "OBD2 Garage - OpenFusionAPI app (multitenant workshop SaaS)",
+  "type": "module",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "dev": "ofapi dev",
+    "deploy": "ofapi deploy",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "migrate": "ofapi migrate"
+  },
+  "dependencies": {
+    "@obd2/shop-core": "0.1.0",
+    "nodemailer": "^6.9.0"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "ofapi": {
+    "name": "obd2-garage",
+    "displayName": "OBD2 Garage Workshop",
+    "description": "Multitenant workshop SaaS: diagnóstico OBD2, mantenimiento, facturación, notificaciones",
+    "icon": "static/icon.svg",
+    "permissions": [
+      "database",
+      "auth",
+      "storage",
+      "scheduler",
+      "email"
+    ],
+    "static": {
+      "dir": "static",
+      "spa": true,
+      "fallback": "index.html"
+    },
+    "database": {
+      "provider": "postgresql",
+      "migrations": "models/migrations"
+    },
+    "auth": {
+      "strategy": "platform",
+      "roles": ["owner", "admin", "technician", "reception", "customer"]
+    },
+    "cors": {
+      "origins": [
+        "https://rdsslab.github.io",
+        "https://*.obd2-garage.ofapi.app"
+      ]
+    }
+  }
+}
