@@ -8,26 +8,31 @@
  */
 import { t } from './i18n.js';
 
-const STORE_KEY = 'obd.shoplink.v1';
+export const SHOP_LINK_KEY = 'obd.shoplink.v1';
+/** Aviso para que otros módulos (cola de subida) reaccionen al emparejar. */
+export const SHOP_LINK_EVENT = 'obd:shoplink';
 const PERMS = ['fuel', 'expenses', 'maintenance', 'dtc', 'recordings', 'attachments'];
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const load = () => {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY)) ?? null; } catch { return null; }
-};
+/** Vínculo guardado (o null). Compartido con la cola de subida. */
+export function loadShopLink() {
+    try { return JSON.parse(globalThis.localStorage?.getItem(SHOP_LINK_KEY)) ?? null; } catch { return null; }
+}
 const save = (value) => {
     try {
-        if (value) localStorage.setItem(STORE_KEY, JSON.stringify(value));
-        else localStorage.removeItem(STORE_KEY);
+        if (value) localStorage.setItem(SHOP_LINK_KEY, JSON.stringify(value));
+        else localStorage.removeItem(SHOP_LINK_KEY);
     } catch { /* almacenamiento lleno o privado */ }
+    try { window.dispatchEvent(new CustomEvent(SHOP_LINK_EVENT)); } catch { /* sin DOM */ }
 };
 
 /** URL de la API del taller, sin barra final y con la base de la API. */
 const apiBase = (server) => `${String(server || '').trim().replace(/\/+$/, '')}/api/obd2-garage`;
 
-async function api(server, token, path, { method = 'GET', body } = {}) {
+/** Cliente HTTP del taller (lo reutiliza la cola de subida). */
+export async function shopApi(server, token, path, { method = 'GET', body } = {}) {
     const headers = {};
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (token) headers.authorization = `Bearer ${token}`;
@@ -55,7 +60,7 @@ export function startShopLink({ toast = () => {} } = {}) {
     if (!card) return null;
     card.hidden = false;
     const body = $('shopLinkBody');
-    let state = load();
+    let state = loadShopLink();
     let checking = false;
 
     const permChips = (permissions) => PERMS
@@ -93,7 +98,7 @@ export function startShopLink({ toast = () => {} } = {}) {
         if (!state || checking) return;
         checking = true;
         try {
-            const me = await api(state.server, state.token, '/link/me');
+            const me = await shopApi(state.server, state.token, '/link/me');
             state = { ...state, link: me.link, vehicle: me.vehicle, org: me.org, error: false };
             save(state);
         } catch (err) {
@@ -109,7 +114,7 @@ export function startShopLink({ toast = () => {} } = {}) {
         if (!state) return;
         if (!confirm(t('shop.revokeConfirm'))) return;
         try {
-            await api(state.server, state.token, `/vehicle-links/${state.link.id}`, { method: 'DELETE' });
+            await shopApi(state.server, state.token, `/vehicle-links/${state.link.id}`, { method: 'DELETE' });
         } catch { /* aunque falle la red, se desvincula en local */ }
         state = null;
         save(null);
@@ -157,7 +162,7 @@ export function startShopLink({ toast = () => {} } = {}) {
             const btn = form.querySelector('button[type=submit]');
             btn.disabled = true;
             try {
-                const res = await api(server, null, '/vehicle-links/accept', {
+                const res = await shopApi(server, null, '/vehicle-links/accept', {
                     method: 'POST', body: { code, permissions },
                 });
                 state = {

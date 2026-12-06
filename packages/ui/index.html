@@ -91,6 +91,10 @@
       <div class="card" id="shopLinkCard" hidden>
         <h2 data-i18n="shop.title">Taller</h2>
         <div id="shopLinkBody"></div>
+        <div id="shopSyncBar" class="row actions" hidden>
+          <button id="shopSyncNow" class="btn ghost small" data-i18n="shop.syncNow">Sincronizar ahora</button>
+          <span id="shopSyncStatus" class="hint"></span>
+        </div>
       </div>
     </section>
 
@@ -458,6 +462,7 @@
         <button id="clearDtc" class="btn ghost danger-text" hidden data-i18n="dtc.clear">Borrar códigos</button>
       </div>
       <div id="dtcList"></div>
+      <div id="dtcHistory"></div>
       <p id="clearHint" class="hint"></p>
     </section>
 

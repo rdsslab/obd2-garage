@@ -200,6 +200,10 @@ body.dash .raw { display: none; }
 .dtc summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
 .dtc h3 { font-size: .85rem; margin: 12px 0 4px; }
 .dtc ul, .dtc ol { margin: 0; padding-left: 20px; }
+.dtc-history-card { margin-top: 16px; }
+.dtc-history-item { border-top: 1px solid var(--border); padding: 10px 0; }
+.dtc-history-item summary { display: flex; gap: 6px 12px; flex-wrap: wrap; align-items: baseline; cursor: pointer; }
+.dtc-history-item .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .ok-banner { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); border: 1px solid var(--ok); border-radius: var(--radius); padding: 16px; }
 
 /* Log */

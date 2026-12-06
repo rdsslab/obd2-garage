@@ -15,6 +15,7 @@ import { startTrips } from './trip-ui.js';
 import { startCharts } from './charts-ui.js';
 import { startFuelUI } from './fuel-ui.js';
 import { startShopLink, appVersion } from './shop-link.js';
+import { startShopSync } from './shop-sync.js';
 import { sortFields, sensorZone } from './sensor-meta.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,6 +37,7 @@ export function startApp(client) {
     let display = loadDisplayConfig();
     let lastSample = null;
     let fuel = null;              // fuel/odometer panels, updated on every live sample
+    let shopSync = null;          // cola de subida al taller emparejado
     const stats = new Map();      // field name -> {min, max}
 
     // ── Helpers ───────────────────────────────────────────────
@@ -271,7 +273,9 @@ export function startApp(client) {
 
     // ── DTCs ──────────────────────────────────────────────────
     function renderDtcs(result) {
-        fuel?.recordDtcs(result);
+        const saved = fuel?.recordDtcs(result);
+        if (saved) shopSync?.dtcSaved(saved);
+        renderDtcHistory();
         trips?.observeDtcs?.(result);
         const list = $('dtcList');
         $('dtcInfo').textContent = result ? t('dtc.readAt', { t: timeStr(result.t), src: result.source ? ` · ${result.source}` : '' }) : '';
@@ -302,6 +306,36 @@ export function startApp(client) {
             </article>`;
         }).join('');
     }
+
+    /** Historial local de lecturas (se conserva 12 meses, docs §6.1). */
+    function renderDtcHistory() {
+        const box = $('dtcHistory');
+        if (!box) return;
+        const logs = fuel?.dtcHistory?.() ?? [];
+        if (!logs.length) { box.innerHTML = ''; return; }
+        const shown = logs.slice(0, 20);
+        const items = shown.map((log) => {
+            const codes = (log.dtcs ?? []).map(d =>
+                `<span class="tag${d.present ? ' bad' : ''}">${esc(d.code)}</span>`).join(' ');
+            const count = log.dtcs?.length ?? 0;
+            const meta = [
+                log.source || '—',
+                count ? t('dtc.historyCount', { n: count }) : t('dtc.none'),
+                log.cleared ? t('dtc.cleared') : '',
+                (log.dtcs ?? []).some(d => d.milOn) ? t('dtc.mil') : '',
+            ].filter(Boolean).join(' · ');
+            return `<details class="dtc-history-item">
+                <summary><strong>${esc(new Date(log.createdAt).toLocaleString())}</strong>
+                    <span class="muted">${esc(meta)}</span></summary>
+                <div class="tags">${codes || `<span class="muted">—</span>`}</div>
+                ${log.errors?.length ? `<p class="hint">${esc(log.errors.join(' · '))}</p>` : ''}
+            </details>`;
+        }).join('');
+        const more = logs.length > shown.length
+            ? `<p class="hint">${esc(t('dtc.historyMore', { n: logs.length - shown.length }))}</p>` : '';
+        box.innerHTML = `<div class="card dtc-history-card">
+            <h2>${esc(t('dtc.history'))}</h2>${items}${more}</div>`;
+    }
     $('readDtc').addEventListener('click', () => run($('readDtc'), () => client.readDtcs()));
 
     // Clear DTCs: confirmation dialog + server PIN (the only write to the ECU)
@@ -324,8 +358,10 @@ export function startApp(client) {
             const r = await client.clearDtcs($('clearPin').value);
             if (r.ok) {
                 dlg.close();
-                const left = r.after?.dtcs?.length ?? 0;
-                toast(left ? t('dtc.cameBack', { codes: r.after.dtcs.map(d => d.code).join(', ') }) : t('dtc.deleted'));
+                const after = r.after ?? { dtcs: [] };
+                const left = after.dtcs?.length ?? 0;
+                renderDtcs({ t: Date.now(), source: 'clear', dtcs: after.dtcs ?? [], cleared: true });
+                toast(left ? t('dtc.cameBack', { codes: after.dtcs.map(d => d.code).join(', ') }) : t('dtc.deleted'));
             } else {
                 $('clearError').textContent = r.error || t('dtc.notConfirmed');
                 $('clearError').hidden = false;
@@ -391,7 +427,11 @@ export function startApp(client) {
         toast, onLog: addLog, getState: () => state, alerts,
         getVehicle: () => fuel?.currentVehicle || null,
         onTripStart: (id) => fuel?.recordTrip(id),
-        onAnomaly: (anomaly) => fuel?.recordAnomaly(anomaly),
+        onAnomaly: (anomaly) => {
+            const saved = fuel?.recordAnomaly(anomaly);
+            if (saved) shopSync?.anomalySaved(saved);
+        },
+        onRecordingSaved: (finished) => shopSync?.recordingSaved(finished),
     });
     fuel = startFuelUI({
         toast, onLog: addLog, getLiveSample: () => lastSample, client,
@@ -404,6 +444,10 @@ export function startApp(client) {
     // Panel de conexión con el taller (emparejamiento por código/QR). Solo
     // en la PWA personal: el tarjeta va oculta en el HTML compartido.
     startShopLink({ toast });
+    shopSync = startShopSync({
+        toast,
+        getRecording: (id) => (trips?.backend?.kind === 'local' ? trips.backend.store.records(id) : null),
+    });
     const sensorSettings = startSensorSettings({
         onChange: (cfg) => { display = cfg; rebuildLive(); },
     });

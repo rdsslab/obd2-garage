@@ -1148,9 +1148,29 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         get lang() { return getLang(); },
         get currentVehicle() { const p = profile(); return p ? { id: p.id, name: p.name } : null; },
         recordDtcs(result) {
-            if (!result || !activeId()) return;
-            store.saveDtc({ profileId: activeId(), createdAt: result.t || Date.now(), source: result.source || '', dtcs: result.dtcs || [], errors: result.errors || [] });
+            if (!result || !activeId()) return null;
+            return store.saveDtc({
+                profileId: activeId(),
+                createdAt: result.t || Date.now(),
+                source: result.source || '',
+                dtcs: result.dtcs || [],
+                errors: result.errors || [],
+                cleared: result.cleared === true,
+            });
         },
+        /** Lectura posterior a un borrado confirmado por la ECU. */
+        recordDtcCleared(after) {
+            if (!activeId()) return null;
+            return store.saveDtc({
+                profileId: activeId(),
+                createdAt: Date.now(),
+                source: 'clear',
+                dtcs: after?.dtcs || [],
+                cleared: true,
+            });
+        },
+        dtcHistory() { return activeId() ? store.dtcLogs(activeId()) : []; },
+        anomalyHistory() { return activeId() ? store.anomalyLogs(activeId()) : []; },
         recordEcu(info) {
             if (!info || !activeId()) return;
             store.saveEcu({ profileId: activeId(), createdAt: info.t || Date.now(), profile: info.profile || null, entries: info.entries || [] });

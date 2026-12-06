@@ -71,7 +71,7 @@ export class ServerTrips {
 export class LocalTrips {
     constructor(client, alerts, {
         getVehicle = () => null, onAnomaly = () => {}, onRotate = () => {},
-        retention = null,
+        onRecordingSaved = () => {}, retention = null,
     } = {}) {
         this.kind = 'local';
         this.store = new IdbTripStore();
@@ -88,6 +88,7 @@ export class LocalTrips {
         this.getVehicle = getVehicle;
         this.onAnomaly = onAnomaly;
         this.onRotate = onRotate;
+        this.onRecordingSaved = onRecordingSaved;
         this.retention = retention || loadRetention();
         this.aggregator = new MinuteAggregator();
         this.anomaly = new AnomalyMonitor({ sink: (a) => this._saveAnomaly(a) });
@@ -209,6 +210,8 @@ export class LocalTrips {
         const summary = this.recorder.stop();
         await this.flush({ finishing: true });
         const id = this.id;
+        const profileId = this.profileId;
+        const endedAt = Date.now();
         this.id = null;
         this.blockStartedAt = null;
         this.blockSamples = 0;
@@ -218,6 +221,7 @@ export class LocalTrips {
             this.anomaly.resetPending();
         }
         this.onStatus(this.status);
+        try { this.onRecordingSaved?.({ id, ...summary, endedAt, profileId }); } catch { /* subida opcional */ }
         return { id, ...summary };
     }
 
@@ -295,7 +299,7 @@ export class LocalTrips {
 // ── UI ────────────────────────────────────────────────────────
 export function startTrips(client, {
     toast, onLog, getState, alerts, getVehicle = () => null,
-    onTripStart = () => {}, onAnomaly = () => {},
+    onTripStart = () => {}, onAnomaly = () => {}, onRecordingSaved = () => {},
 } = {}) {
     const server = !!client.capabilities?.serverTrips;
     if (!server && !IdbTripStore.supported()) {
@@ -309,6 +313,7 @@ export function startTrips(client, {
     let lastPrune = 0;
     const backend = server ? new ServerTrips(client) : new LocalTrips(client, alerts, {
         getVehicle, retention,
+        onRecordingSaved,
         onAnomaly: (anomaly) => {
             onAnomaly(anomaly);
             toast?.(t('anomaly.toast', { msg: anomaly.message }));

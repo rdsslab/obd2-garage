@@ -214,10 +214,13 @@ historial de sincronización y auditoría vencidos conservando el estado actual
 
 **Diagnóstico:** la ficha del vehículo muestra el historial de códigos de
 avería (cada lectura es un evento), las anomalías (con reconocer/cerrar) y las
-grabaciones subidas. La PWA personal emparejada puede subir lecturas de DTC,
+grabaciones subidas. La PWA personal emparejada sube lecturas de DTC,
 anomalías y bloques de grabación si su consentimiento (`dtc` / `recordings`)
 lo autoriza; los bloques son idempotentes por `seq` y el servidor calcula
-tamaño y SHA-256.
+tamaño y SHA-256. En la PWA personal la pestaña **Códigos** muestra el
+historial local de lecturas (12 meses) y la tarjeta **Taller** indica cuántos
+datos están pendientes, cuántos esperan permiso y permite «Sincronizar ahora»
+con reintento automático al volver la conexión.
 
 Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
 `CORS_ORIGINS`, `MAX_BODY_BYTES`, `LOGIN_ATTEMPTS_PER_MINUTE`. Rutas base:

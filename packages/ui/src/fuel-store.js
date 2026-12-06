@@ -185,6 +185,7 @@ const normalizeDtc = (e = {}) => ({
     profileId: String(e.profileId || ''),
     createdAt: Number(e.createdAt) || Date.now(),
     source: String(e.source || ''),
+    cleared: e.cleared === true,
     errors: Array.isArray(e.errors) ? e.errors.map(x => String(x).slice(0, 200)).slice(0, 20) : [],
     dtcs: (Array.isArray(e.dtcs) ? e.dtcs : []).slice(0, 100).map(d => ({
         code: String(d?.code || ''),

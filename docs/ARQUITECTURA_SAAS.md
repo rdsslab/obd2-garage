@@ -1,6 +1,6 @@
 # Arquitectura del producto OBD2 Garage
 
-Estado: **Fase 3 completada (tag `v0.3.0-fase3`); Fase 4 en curso (diagnóstico, anomalías y grabaciones ya en el servidor, esquema v5)**.
+Estado: **Fase 3 completada (tag `v0.3.0-fase3`); Fase 4 en curso (4.1 servidor de diagnóstico y 4.2 subida desde la PWA personal, esquema v5)**.
 Este documento es la fuente de verdad para el esquema de datos, el contrato de
 sincronización, la retención y el catálogo de endpoints del servidor. Cualquier
 cambio de alcance se anota aquí antes de implementarlo.
@@ -835,6 +835,27 @@ Implementación (fase 4.1, esquema v5):
   vehículos. `PATCH /anomalies/:id` reconoce/cierra; `DELETE /recordings/:id`
   exige `purge` (owner/admin). Todo queda en auditoría.
 
+Implementación de la PWA personal (fase 4.2):
+
+- `packages/ui/src/shop-sync.js` mantiene una cola local (`Outbox`,
+  `obd.shopoutbox.v1`) de lecturas de DTC, anomalías y grabaciones terminadas.
+  Cada operación lleva el vehículo local y un `opId` idempotente; solo se
+  envían las del vehículo emparejado y con el permiso correspondiente
+  (`dtc` para códigos; `dtc` o `recordings` para anomalías; `recordings` para
+  grabaciones). Si no hay permiso, el dato se conserva y aparece como «espera
+  permiso»; si falla la red, se reintenta al volver la conexión.
+- Las grabaciones se leen de IndexedDB y se envían por bloques de hasta
+  700 KB / 2000 registros JSONL, con un mapa local
+  (`obd.shoprec.v1`: cabecera y siguiente bloque) para que un reintento no
+  duplique ni la cabecera ni los bloques (además de `UNIQUE(recording_id,seq)`
+  en el servidor).
+- El historial local de DTC ya existía (`FuelStore.saveDtc`); ahora la
+  pestaña Códigos lo muestra (últimas 20 lecturas, con fecha, origen, MIL y
+  borrados) y cada lectura/borrado se encola. Se conserva 12 meses por la
+  poda local existente.
+- Pruebas: 7 nuevas en `packages/ui/test/shop-sync.test.js` y E2E con la PWA
+  servida: historial visible y DTC/anomalía/grabación llegando al taller.
+
 ### 8.7 Adjuntos
 
 | Método | Ruta | Rol | Propósito |
@@ -1148,9 +1169,14 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   idempotentes (hash del servidor) y permiso granular del vínculo
   (`dtc`/`recordings`). La ficha del vehículo en la PWA de taller muestra el
   historial, las anomalías y las grabaciones.
-- [ ] Grabaciones y anomalías en la PWA personal (subida a un taller
-  emparejado y respaldo local del historial de DTC).
-- Fotos de factura en BD.
+- [x] 4.2 Subida desde la PWA personal: cada lectura de DTC y cada anomalía
+  se guarda localmente (12 meses, docs §6.1) y se encola si hay vínculo y
+  permiso. Las grabaciones de viaje se suben por bloques idempotentes leyendo
+  IndexedDB. Cola `Outbox` en localStorage (`obd.shopoutbox.v1`) con reintento
+  al recuperar red; estado y botón «Sincronizar ahora» en la tarjeta «Taller».
+  La pestaña Códigos muestra el historial local de lecturas (fecha, códigos,
+  MIL, borrados), no solo la última.
+- [ ] Fotos de factura en BD.
 - Reportes de próximos mantenimientos y costos.
 - Correo automático y cola de notificaciones.
 - Purga por fechas de datos de negocio (la de metadatos de sincronización y
@@ -1173,8 +1199,9 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 
 ### Ajustes de UI anotados (PWA personal)
 
-Pendientes levantados al cerrar la Fase 3; no bloquean la Fase 4 y se
-resolverán en una pasada de UX dedicada:
+Pendientes levantados al cerrar la Fase 3; se resolverán en la pasada de UX
+final de la Fase 4. El punto 4 ya quedó resuelto en la fase 4.2 (historial
+local en la pestaña Códigos; queda pendiente solo la revisión visual).
 
 1. **Catálogos dentro de «Perfil»**: el selector/editor de vehículos y
    catálogos vive en la pestaña Perfil. Debe moverse a **Ajustes**, salvo que
@@ -1189,11 +1216,11 @@ resolverán en una pasada de UX dedicada:
    JSON (retrocompatible: campo opcional).
 3. **Botón «Editar vehículo» en el panel Combustible**: sobra; la edición del
    vehículo debe estar solo en Perfil/Ajustes. Eliminar el botón de ese panel.
-4. **Historial de códigos en la pestaña Códigos**: hoy solo se ve la lectura
-   actual al pulsar «Leer códigos». Debe mostrarse el historial de lecturas
-   (fecha, códigos, MIL, borrados) conservado localmente 12 meses (docs §6.1)
-   y, si hay vínculo, subirse al taller con permiso `dtc`. Ya existe el
-   almacenamiento del servidor (fase 4.1); falta el lado de la PWA personal.
+4. **Historial de códigos en la pestaña Códigos** *(resuelto en 4.2)*: la
+   pestaña muestra las últimas lecturas guardadas localmente (fecha, códigos,
+   MIL, borrados) además de la lectura actual; se conservan 12 meses (docs
+   §6.1) y, si hay vínculo, se suben al taller con permiso `dtc`. Queda
+   pendiente una revisión visual del bloque de historial.
 5. **Dos botones «Grabar»**: aclaración funcional. El botón «Grabar» de
    **Tiempo real** (`#liveRec`) y el botón «Iniciar grabación» de la pestaña
    **Grabar** (`#tripToggle`) ejecutan la MISMA acción (`toggle` de
