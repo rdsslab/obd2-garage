@@ -70,6 +70,18 @@ button, select, input { font: inherit; color: inherit; }
 .pill[data-status="error"]::before, .pill[data-status="offline"]::before { background: var(--bad); }
 @keyframes blink { 50% { opacity: .3; } }
 
+/* Version badge in topbar */
+.version-badge {
+    font-size: .7rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--surface);
+    font-weight: 700;
+    white-space: nowrap;
+    opacity: .9;
+}
+
 /* Tabs: bottom bar on phones, top row on wide screens */
 .tabs {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; display: flex;
