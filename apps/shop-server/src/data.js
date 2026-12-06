@@ -14,6 +14,7 @@ import { withCatalogs } from './data-catalogs.js';
 import { withBook } from './data-book.js';
 import { withSync } from './data-sync.js';
 import { withLinks } from './data-links.js';
+import { withDiagnostics } from './data-diagnostics.js';
 
 export function createStore(db) {
     const store = {};
@@ -393,6 +394,7 @@ export function createStore(db) {
     withBook(store, db);
     withSync(store, db);
     withLinks(store, db);
+    withDiagnostics(store, db);
 
     store.db = db;
     return store;

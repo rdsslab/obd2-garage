@@ -1,6 +1,6 @@
 # Arquitectura del producto OBD2 Garage
 
-Estado: **Fase 2 completada (retención, bloques, anomalías e importación JSON); Fase 3 en curso (primer corte del servidor del taller publicado en `apps/shop-server`)**.
+Estado: **Fase 3 completada (tag `v0.3.0-fase3`); Fase 4 en curso (diagnóstico, anomalías y grabaciones ya en el servidor, esquema v5)**.
 Este documento es la fuente de verdad para el esquema de datos, el contrato de
 sincronización, la retención y el catálogo de endpoints del servidor. Cualquier
 cambio de alcance se anota aquí antes de implementarlo.
@@ -815,6 +815,26 @@ Implementación actual (`apps/shop-server`, primer corte de Fase 3):
 | GET | `/recordings/:id/chunks/:seq` | miembro | Descargar bloque. |
 | DELETE | `/recordings/:id` | admin | Purga explícita. |
 
+Implementación (fase 4.1, esquema v5):
+
+- Tablas `dtc_event`, `anomaly`, `recording` y `recording_chunk` (docs §4.6).
+  Los bloques se guardan como texto JSONL con `size_bytes` y `sha256`
+  **calculados en el servidor**; `UNIQUE (recording_id, seq)` hace la subida
+  idempotente (reenviar un `seq` devuelve el bloque existente, no lo reescribe).
+- Las rutas son `scope: any`: aceptan personal del taller (matriz de roles) o
+  el **JWT de vínculo** de la PWA personal. El vínculo solo ve y escribe SU
+  vehículo, y solo si `permissions_json` autoriza `dtc` (lecturas y anomalías)
+  o `recordings` (grabaciones y bloques). Intentar otro `vehicleId` da 404.
+- `source` lo decide el servidor: `personal` para vínculos, `shop` para el
+  personal. Las grabaciones personales reciben `expires_at` a 15 días
+  (prorrogable, docs §6.1); las del taller, sin caducidad.
+- `POST /recordings` acepta un `id` UUID del cliente para reintentos
+  idempotentes. Una grabación cerrada no acepta más bloques del taller (409);
+  el vínculo puede enviar el bloque final.
+- Un member `customer` solo lista lecturas/anomalías/grabaciones de sus
+  vehículos. `PATCH /anomalies/:id` reconoce/cierra; `DELETE /recordings/:id`
+  exige `purge` (owner/admin). Todo queda en auditoría.
+
 ### 8.7 Adjuntos
 
 | Método | Ruta | Rol | Propósito |
@@ -1122,7 +1142,14 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 
 ### Fase 4 — Taller completo
 
-- Grabaciones y anomalías en el servidor.
+- [x] 4.1 Diagnóstico en el servidor (esquema v5): `dtc_event`, `anomaly`,
+  `recording` y `recording_chunk`; endpoints §8.6 con historial completo de
+  códigos, anomalías con reconocer/cerrar, grabaciones con bloques
+  idempotentes (hash del servidor) y permiso granular del vínculo
+  (`dtc`/`recordings`). La ficha del vehículo en la PWA de taller muestra el
+  historial, las anomalías y las grabaciones.
+- [ ] Grabaciones y anomalías en la PWA personal (subida a un taller
+  emparejado y respaldo local del historial de DTC).
 - Fotos de factura en BD.
 - Reportes de próximos mantenimientos y costos.
 - Correo automático y cola de notificaciones.
@@ -1143,6 +1170,40 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 - App Android (Capacitor) para captura en segundo plano.
 - ESP32 experimental.
 - Integraciones (WhatsApp, exportaciones contables).
+
+### Ajustes de UI anotados (PWA personal)
+
+Pendientes levantados al cerrar la Fase 3; no bloquean la Fase 4 y se
+resolverán en una pasada de UX dedicada:
+
+1. **Catálogos dentro de «Perfil»**: el selector/editor de vehículos y
+   catálogos vive en la pestaña Perfil. Debe moverse a **Ajustes**, salvo que
+   haya una razón de producto para dejarlo junto a los datos del vehículo
+   activo (p. ej. cambiar de vehículo es una acción frecuente desde el perfil).
+   Decisión propuesta: mover a Ajustes y dejar en Perfil solo un atajo «Cambiar
+   vehículo».
+2. **Número de parte en mantenimiento**: añadir un campo opcional
+   `part_number` (número de parte del repuesto) al registro de mantenimiento,
+   tanto en la PWA personal como en la de taller, con su columna en la tabla
+   y su exportación CSV. Requiere migración del modelo y de la exportación
+   JSON (retrocompatible: campo opcional).
+3. **Botón «Editar vehículo» en el panel Combustible**: sobra; la edición del
+   vehículo debe estar solo en Perfil/Ajustes. Eliminar el botón de ese panel.
+4. **Historial de códigos en la pestaña Códigos**: hoy solo se ve la lectura
+   actual al pulsar «Leer códigos». Debe mostrarse el historial de lecturas
+   (fecha, códigos, MIL, borrados) conservado localmente 12 meses (docs §6.1)
+   y, si hay vínculo, subirse al taller con permiso `dtc`. Ya existe el
+   almacenamiento del servidor (fase 4.1); falta el lado de la PWA personal.
+5. **Dos botones «Grabar»**: aclaración funcional. El botón «Grabar» de
+   **Tiempo real** (`#liveRec`) y el botón «Iniciar grabación» de la pestaña
+   **Grabar** (`#tripToggle`) ejecutan la MISMA acción (`toggle` de
+   `trip-ui.js`): abren o cierran la misma grabación de viaje. La pestaña
+   «Grabar» es el panel completo (muestreo, GPS, lista de grabaciones,
+   retención y descarga CSV); el botón de Tiempo real es un atajo para
+   empezar/parar sin cambiar de pestaña y muestra el contador de muestras.
+   Mejora de UX propuesta: cuando hay grabación en curso, el atajo debe
+   mostrar «Detener» y un enlace a la pestaña; y en la pestaña, el botón debe
+   llamarse igual («Iniciar/Detener grabación»).
 
 ---
 

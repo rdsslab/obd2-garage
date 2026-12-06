@@ -520,12 +520,14 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /** Capacidades mínimas del rol para ocultar acciones (el servidor decide igual). */
+// Copia de la matriz de `@obd2/shop-core` §3.2 SOLO para ocultar acciones;
+// el servidor vuelve a comprobar cada capacidad. Mantener en sincronía.
 const ROLE_CAPS = {
-    owner: ['vehicle.create', 'vehicle.update', 'vehicle.archive', 'cost.write', 'catalog.manage', 'member.read', 'member.manage', 'org.update'],
-    admin: ['vehicle.create', 'vehicle.update', 'vehicle.archive', 'cost.write', 'catalog.manage', 'member.read', 'member.manage', 'org.update'],
-    technician: ['vehicle.create', 'vehicle.update', 'cost.write'],
-    reception: ['vehicle.create'],
-    customer: [],
+    owner: ['vehicle.create', 'vehicle.update', 'vehicle.archive', 'cost.write', 'catalog.manage', 'member.read', 'member.manage', 'org.update', 'location.read', 'dtc.write', 'recording.write', 'attachment.write', 'audit.read', 'purge'],
+    admin: ['vehicle.create', 'vehicle.update', 'vehicle.archive', 'cost.write', 'catalog.manage', 'member.read', 'member.manage', 'org.update', 'location.read', 'dtc.write', 'recording.write', 'attachment.write', 'audit.read', 'purge'],
+    technician: ['vehicle.create', 'vehicle.update', 'cost.write', 'location.read', 'dtc.write', 'recording.write', 'attachment.write'],
+    reception: ['vehicle.create', 'location.read'],
+    customer: ['location.read'],
 };
 const can = (cap) => (ROLE_CAPS[state.role] ?? []).includes(cap);
 
@@ -649,6 +651,81 @@ const permsText = (permissions) => Object.entries(permissions ?? {})
 const LINK_STATUS_LABEL = { pending: 'pendiente', active: 'activo', revoked: 'revocado' };
 
 /** Tarjeta de emparejamiento: código + QR + vínculos del vehículo. */
+// ---------------------------------------------------------- diagnóstico (docs §8.6)
+
+const SEVERITY_LABEL = { info: 'info', warning: 'aviso', critical: 'crítica' };
+const ANOMALY_STATUS_LABEL = { open: 'abierta', acknowledged: 'reconocida', closed: 'cerrada' };
+
+const dtcCodes = (codes) => (codes ?? [])
+    .map(c => typeof c === 'string' ? c : c.code)
+    .filter(Boolean)
+    .map(c => `<span class="tag">${esc(c)}</span>`)
+    .join(' ') || '<span class="muted">—</span>';
+
+/** Historial de códigos, anomalías y grabaciones del vehículo. */
+function diagnosticsCards({ dtc, anomalies, recordings }) {
+    const dtcRows = dtc.items.map(e => `
+      <tr>
+        <td>${fmtDate(e.readAt)}</td>
+        <td>${dtcCodes(e.codes)}</td>
+        <td>${e.milStatus === 'on' ? '<span class="tag bad">MIL</span>' : '<span class="muted">—</span>'}</td>
+        <td>${e.cleared ? 'borrados' : ''}</td>
+        <td class="muted">${e.source === 'personal' ? 'app cliente' : 'taller'}</td>
+      </tr>`).join('');
+
+    const anomalyRows = anomalies.items.map(a => `
+      <tr>
+        <td>${fmtDate(a.detectedAt)}</td>
+        <td>${esc(a.kind)}</td>
+        <td><span class="tag ${a.severity === 'critical' ? 'bad' : ''}">${esc(SEVERITY_LABEL[a.severity] ?? a.severity)}</span></td>
+        <td>${esc(ANOMALY_STATUS_LABEL[a.status] ?? a.status)}</td>
+        <td class="row-actions">${a.status !== 'closed' && can('dtc.write')
+            ? `<button class="ghost small" data-ack-anomaly="${esc(a.id)}" data-status="${a.status === 'open' ? 'acknowledged' : 'closed'}">${a.status === 'open' ? 'Reconocer' : 'Cerrar'}</button>`
+            : ''}</td>
+      </tr>`).join('');
+
+    const recordingRows = recordings.items.map(r => `
+      <tr>
+        <td>${fmtDate(r.startedAt)}</td>
+        <td>${r.endedAt ? fmtDate(r.endedAt) : '<span class="tag">en curso</span>'}</td>
+        <td>${r.chunkCount} bloques · ${r.totalSamples} muestras</td>
+        <td class="muted">${r.source === 'personal' ? 'app cliente' : 'taller'}${r.expiresAt ? ` · caduca ${fmtDate(r.expiresAt)}` : ''}</td>
+      </tr>`).join('');
+
+    const empty = (text) => `<p class="muted">${text}</p>`;
+    return `
+    <div class="card" id="card-diagnostics">
+      <h2>Diagnóstico</h2>
+      <h3>Historial de códigos (${dtc.items.length})</h3>
+      ${dtc.items.length ? `<table>
+        <thead><tr><th>Lectura</th><th>Códigos</th><th>MIL</th><th></th><th>Origen</th></tr></thead>
+        <tbody>${dtcRows}</tbody></table>` : empty('Sin lecturas registradas.')}
+      <h3 style="margin-top:16px">Anomalías (${anomalies.items.length})</h3>
+      ${anomalies.items.length ? `<table>
+        <thead><tr><th>Detectada</th><th>Tipo</th><th>Gravedad</th><th>Estado</th><th></th></tr></thead>
+        <tbody>${anomalyRows}</tbody></table>` : empty('Sin anomalías registradas.')}
+      <h3 style="margin-top:16px">Grabaciones (${recordings.items.length})</h3>
+      ${recordings.items.length ? `<table>
+        <thead><tr><th>Inicio</th><th>Fin</th><th>Contenido</th><th></th></tr></thead>
+        <tbody>${recordingRows}</tbody></table>` : empty('Sin grabaciones subidas.')}
+    </div>`;
+}
+
+function bindDiagnostics() {
+    document.querySelectorAll('[data-ack-anomaly]').forEach(btn => btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+            await api(`/anomalies/${btn.dataset.ackAnomaly}`, {
+                method: 'PATCH', body: { status: btn.dataset.status },
+            });
+            route();
+        } catch (err) {
+            btn.disabled = false;
+            banner(describeError(err));
+        }
+    }));
+}
+
 function pairingCard(vehicleId, linksData) {
     const links = linksData.items ?? [];
     const version = state.appVersion ? `<span class="tag">app v${esc(state.appVersion)}</span>` : '';
@@ -739,7 +816,12 @@ async function viewVehicle(id) {
     const totals = metrics.totals.map(t => metricCard(
         `Total ${t.currency}`, fmtMoney(t.totalCents, t.currency))).join('');
 
-    const linksData = await api(`/vehicle-links?vehicle=${id}`).catch(() => ({ items: [] }));
+    const [linksData, dtc, anomalies, recordings] = await Promise.all([
+        api(`/vehicle-links?vehicle=${id}`).catch(() => ({ items: [] })),
+        api(`/dtc-events?vehicle=${id}&limit=50`).catch(() => ({ items: [] })),
+        api(`/anomalies?vehicle=${id}&limit=50`).catch(() => ({ items: [] })),
+        api(`/recordings?vehicle=${id}&limit=50`).catch(() => ({ items: [] })),
+    ]);
     $('#view').innerHTML = `
     <div class="card">
       <a href="#/vehicles">← Vehículos</a>
@@ -761,6 +843,7 @@ async function viewVehicle(id) {
       ${timelineTable(timeline)}
     </div>
     ${pairingCard(id, linksData)}
+    ${diagnosticsCards({ dtc, anomalies, recordings })}
     <div class="grid cols-2">
       <div class="card">
         <h2>Combustible</h2>
@@ -792,6 +875,7 @@ async function viewVehicle(id) {
         } catch (err) { banner(describeError(err)); }
     });
     bindPairing(id);
+    bindDiagnostics();
     bindFuelForm(id);
     bindExpenseForm(id);
     bindPlanAndRecordForms(id);

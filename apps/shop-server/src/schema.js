@@ -10,7 +10,7 @@
  * guarda qué versión tiene la base.
  */
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /**
  * Catálogos globales (org_id NULL) con UUID fijos: idempotentes y estables
@@ -358,6 +358,89 @@ export const MIGRATIONS = [
             `CREATE INDEX IF NOT EXISTS idx_vehicle_link_org ON vehicle_link (org_id, status)`,
             `CREATE INDEX IF NOT EXISTS idx_vehicle_link_vehicle ON vehicle_link (org_id, vehicle_id)`,
             `CREATE INDEX IF NOT EXISTS idx_vehicle_link_code ON vehicle_link (code_hash)`,
+        ],
+    },
+    {
+        version: 5,
+        statements: [
+            // Diagnóstico, anomalías y grabaciones (docs §4.6). Las lecturas de
+            // DTC son append-only: cada lectura/borrado es un evento con fecha.
+            `CREATE TABLE IF NOT EXISTS dtc_event (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                read_at TEXT NOT NULL,
+                source TEXT NOT NULL DEFAULT 'shop',
+                codes_json TEXT NOT NULL DEFAULT '[]',
+                mil_status TEXT,
+                freeze_frame_json TEXT,
+                cleared INTEGER NOT NULL DEFAULT 0,
+                notes TEXT,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                deleted_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_dtc_event_vehicle ON dtc_event (vehicle_id, read_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_dtc_event_org ON dtc_event (org_id, read_at)`,
+
+            `CREATE TABLE IF NOT EXISTS anomaly (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                detected_at TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                payload_json TEXT,
+                buffer_start_at TEXT,
+                buffer_end_at TEXT,
+                status TEXT NOT NULL DEFAULT 'open',
+                notified_at TEXT,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                deleted_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_anomaly_vehicle ON anomaly (vehicle_id, detected_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_anomaly_org ON anomaly (org_id, status, detected_at)`,
+
+            // Las grabaciones personales llevan `expires_at` (15 días, prorrogable);
+            // las del taller se conservan sin límite (docs §6.1).
+            `CREATE TABLE IF NOT EXISTS recording (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                started_at TEXT NOT NULL,
+                ended_at TEXT,
+                source TEXT NOT NULL DEFAULT 'shop',
+                sample_rate_ms INTEGER,
+                retention_policy TEXT,
+                expires_at TEXT,
+                chunk_count INTEGER NOT NULL DEFAULT 0,
+                total_samples INTEGER NOT NULL DEFAULT 0,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                deleted_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_recording_vehicle ON recording (vehicle_id, started_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_recording_org ON recording (org_id, started_at)`,
+
+            `CREATE TABLE IF NOT EXISTS recording_chunk (
+                id TEXT PRIMARY KEY,
+                recording_id TEXT NOT NULL REFERENCES recording(id),
+                seq INTEGER NOT NULL,
+                started_at TEXT,
+                ended_at TEXT,
+                sample_count INTEGER NOT NULL DEFAULT 0,
+                encoding TEXT NOT NULL DEFAULT 'jsonl',
+                data TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL,
+                sha256 TEXT,
+                created_at TEXT NOT NULL,
+                UNIQUE (recording_id, seq)
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_recording_chunk_recording ON recording_chunk (recording_id, seq)`,
         ],
     },
 ];

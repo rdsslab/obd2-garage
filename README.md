@@ -212,6 +212,13 @@ ejecutar (owner/admin, auditada, por lotes con `PURGE_BATCH_SIZE`). Limpia el
 historial de sincronización y auditoría vencidos conservando el estado actual
 — nunca borra llenados, gastos ni mantenimiento.
 
+**Diagnóstico:** la ficha del vehículo muestra el historial de códigos de
+avería (cada lectura es un evento), las anomalías (con reconocer/cerrar) y las
+grabaciones subidas. La PWA personal emparejada puede subir lecturas de DTC,
+anomalías y bloques de grabación si su consentimiento (`dtc` / `recordings`)
+lo autoriza; los bloques son idempotentes por `seq` y el servidor calcula
+tamaño y SHA-256.
+
 Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
 `CORS_ORIGINS`, `MAX_BODY_BYTES`, `LOGIN_ATTEMPTS_PER_MINUTE`. Rutas base:
 `/api/obd2-garage/...` (con sufijo de entorno opcional, p. ej.

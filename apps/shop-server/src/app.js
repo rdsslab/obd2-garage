@@ -27,6 +27,7 @@ import { createStore } from './data.js';
 import { registerBookRoutes } from './routes-book.js';
 import { registerSyncRoutes } from './routes-sync.js';
 import { registerLinkRoutes } from './routes-links.js';
+import { registerDiagnosticsRoutes } from './routes-diagnostics.js';
 
 /** Versión del paquete para /health y el panel de conexión. */
 const PACKAGE_VERSION = JSON.parse(
@@ -749,6 +750,10 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
     // ------------------------------------------------- emparejamiento (§7.6)
 
     registerLinkRoutes(router, { store, db, audit, jwtKey, consumePairingAttempt });
+
+    // ------------------------------------------- diagnóstico y grabaciones (§8.6)
+
+    registerDiagnosticsRoutes(router, { store, db, audit });
 
     return { handle, store, config, jwtKey, router };
 }
