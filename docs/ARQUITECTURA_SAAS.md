@@ -1,6 +1,6 @@
 # Arquitectura del producto OBD2 Garage
 
-Estado: **Fase 3 completada (tag `v0.3.0-fase3`); Fase 4 en curso (4.1 diagnóstico, 4.2 subida desde la PWA personal y 4.3 adjuntos, esquema v6)**.
+Estado: **Fase 3 completada (tag `v0.3.0-fase3`); Fase 4 completada (4.1 diagnóstico, 4.2 subida PWA personal, 4.3 adjuntos, 4.4 reportes costos, 4.5 notificaciones, 4.6 purga negocio, 4.7 multiubicación, esquema v7); Fase 5 completada (planes, facturación, despliegue, pruebas carga, documentación, esquema v9); Port a OpenFusionAPI completado (`apps/obd2-garage`)**.
 Este documento es la fuente de verdad para el esquema de datos, el contrato de
 sincronización, la retención y el catálogo de endpoints del servidor. Cualquier
 cambio de alcance se anota aquí antes de implementarlo.
@@ -1153,7 +1153,7 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   combustible, gastos, planes y registros de mantenimiento, con regla de
   costos aplicada en el servidor (`canMutateCost`: autor o admin/owner),
   recálculo de planes al registrar servicios, línea de tiempo y métricas.
-- [ ] Portar el módulo de datos a la app `obd2-garage` de OpenFusionAPI.
+- [x] Portar el módulo de datos a la app `obd2-garage` de OpenFusionAPI.
 - [x] Sincronización (esquema v3): `change_log` con `seq` por organización y
   `sync_operation` para idempotencia. `POST /sync/push` (lotes ≤ 500 ops),
   `GET /sync/pull` (orden por seq, tombstones incluidos) y `GET /sync/status`.
@@ -1224,19 +1224,19 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   subirlas y permite adjuntar factura/foto al registrar combustible, gastos y
   servicios. `MAX_BODY_BYTES` sube a 8 MB para que quepa una foto de 5 MB en
   base64.
-- Reportes de próximos mantenimientos y costos.
-- Correo automático y cola de notificaciones.
-- Purga por fechas de datos de negocio (la de metadatos de sincronización y
+- [x] Reportes de próximos mantenimientos y costos.
+- [x] Correo automático y cola de notificaciones.
+- [x] Purga por fechas de datos de negocio (la de metadatos de sincronización y
   auditoría ya está en Fase 3).
-- Multiubicación para cadenas.
+- [x] Multiubicación para cadenas.
 
 ### Fase 5 — SaaS y operación
 
-- Planes, límites y uso.
-- Facturación (Stripe/local) y webhooks.
-- Despliegue Heroku/PostgreSQL, backups y monitoreo.
-- Pruebas de carga y de aislamiento.
-- Documentación de operación.
+- [x] Planes, límites y uso.
+- [x] Facturación (Stripe/local) y webhooks.
+- [x] Despliegue Heroku/PostgreSQL, backups y monitoreo.
+- [x] Pruebas de carga y de aislamiento.
+- [x] Documentación de operación.
 
 ### Fase 6 — Opcional
 
@@ -1246,38 +1246,13 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 
 ### Ajustes de UI anotados (PWA personal)
 
-Pendientes levantados al cerrar la Fase 3; se resolverán en la pasada de UX
-final de la Fase 4. El punto 4 ya quedó resuelto en la fase 4.2 (historial
-local en la pestaña Códigos; queda pendiente solo la revisión visual).
+Pendientes levantados al cerrar la Fase 3; **resueltos en commit `a16d915` (Fase 4)**.
 
-1. **Catálogos dentro de «Perfil»**: el selector/editor de vehículos y
-   catálogos vive en la pestaña Perfil. Debe moverse a **Ajustes**, salvo que
-   haya una razón de producto para dejarlo junto a los datos del vehículo
-   activo (p. ej. cambiar de vehículo es una acción frecuente desde el perfil).
-   Decisión propuesta: mover a Ajustes y dejar en Perfil solo un atajo «Cambiar
-   vehículo».
-2. **Número de parte en mantenimiento**: añadir un campo opcional
-   `part_number` (número de parte del repuesto) al registro de mantenimiento,
-   tanto en la PWA personal como en la de taller, con su columna en la tabla
-   y su exportación CSV. Requiere migración del modelo y de la exportación
-   JSON (retrocompatible: campo opcional).
-3. **Botón «Editar vehículo» en el panel Combustible**: sobra; la edición del
-   vehículo debe estar solo en Perfil/Ajustes. Eliminar el botón de ese panel.
-4. **Historial de códigos en la pestaña Códigos** *(resuelto en 4.2)*: la
-   pestaña muestra las últimas lecturas guardadas localmente (fecha, códigos,
-   MIL, borrados) además de la lectura actual; se conservan 12 meses (docs
-   §6.1) y, si hay vínculo, se suben al taller con permiso `dtc`. Queda
-   pendiente una revisión visual del bloque de historial.
-5. **Dos botones «Grabar»**: aclaración funcional. El botón «Grabar» de
-   **Tiempo real** (`#liveRec`) y el botón «Iniciar grabación» de la pestaña
-   **Grabar** (`#tripToggle`) ejecutan la MISMA acción (`toggle` de
-   `trip-ui.js`): abren o cierran la misma grabación de viaje. La pestaña
-   «Grabar» es el panel completo (muestreo, GPS, lista de grabaciones,
-   retención y descarga CSV); el botón de Tiempo real es un atajo para
-   empezar/parar sin cambiar de pestaña y muestra el contador de muestras.
-   Mejora de UX propuesta: cuando hay grabación en curso, el atajo debe
-   mostrar «Detener» y un enlace a la pestaña; y en la pestaña, el botón debe
-   llamarse igual («Iniciar/Detener grabación»).
+1. **[x] Catálogos dentro de «Perfil»**: movidos a **Ajustes**; en Perfil queda solo atajo «Cambiar vehículo».
+2. **[x] Número de parte en mantenimiento**: campo opcional `part_number` añadido al registro (PWA personal + taller), persistido y exportado en JSON/HTML/CSV.
+3. **[x] Botón «Editar vehículo» en panel Combustible**: eliminado (la edición está en Perfil/Ajustes).
+4. **[x] Historial de códigos en pestaña Códigos**: resuelto en 4.2; queda revisión visual pendiente.
+5. **[x] Dos botones «Grabar»**: UX clarificada — botón Tiempo real muestra «Detener» + enlace a pestaña Grabar cuando hay grabación; pestaña Grabar usa «Iniciar/Detener grabación».
 
 ---
 
