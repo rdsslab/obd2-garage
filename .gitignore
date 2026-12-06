@@ -1,4 +1,9 @@
 node_modules/
+# Variables de entorno (no commitear secretos)
+.env
+.env.local
+.env.production
+
 # Session outputs written by the apps
 live_*.csv
 dtc_report_*.html
@@ -9,3 +14,22 @@ logs/
 firmware/*/.pio/
 firmware/*/.vscode/
 firmware/*/include/web_assets.h
+
+# Docker
+.docker/
+
+# SQLite data (local development)
+data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,56 @@
+# .dockerignore - Archivos excluidos del contexto de build Docker
+
+# Git
+.git
+.gitignore
+
+# Node
+node_modules
+package-lock.json
+
+# Variables de entorno
+.env
+.env.*
+
+# Build outputs
+apps/pwa/dist/
+*.log
+logs/
+
+# Datos locales
+data/
+*.sqlite3
+*.sqlite3-*
+*.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentación (opcional - quitar si se necesita en runtime)
+docs/
+README.md
+
+# Tests
+*.test.js
+test/
+
+# Firmware
+firmware/
+
+# Herramientas
+tools/
+
+# Graphify
+graphify-out/
+
+# Cache
+.eslintcache
+.pnp
+.pnp.js

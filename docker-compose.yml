@@ -1,0 +1,104 @@
+# docker-compose.yml - Desarrollo local con PostgreSQL
+# Uso:
+#   docker compose up -d          # levanta postgres + app
+#   docker compose up -d --build  # rebuild y levanta
+#   docker compose logs -f app    # logs de la app
+#   docker compose down           # para y elimina contenedores
+#   docker compose down -v        # para y elimina volúmenes (borra datos)
+
+services:
+  # Base de datos PostgreSQL (producción-like)
+  postgres:
+    image: postgres:16-alpine
+    container_name: obd2-postgres
+    environment:
+      POSTGRES_DB: obd2_garage
+      POSTGRES_USER: obd2
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-obd2secret}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U obd2 -d obd2_garage"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Aplicación Shop Server
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: obd2-app
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 8787
+      # PostgreSQL connection (Docker internal network)
+      DATABASE_URL: postgres://obd2:${POSTGRES_PASSWORD:-obd2secret}@postgres:5432/obd2_garage?sslmode=disable
+      # O SQLite (comenta DATABASE_URL y descomenta DB_FILE para usar SQLite)
+      # DB_FILE: /app/data/shop.sqlite3
+      JWT_KEY: ${JWT_KEY:-clave-desarrollo-super-secreta-cambiar-en-produccion}
+      ALLOW_REGISTRATION: "true"
+      CORS_ORIGINS: "http://localhost:8787,http://127.0.0.1:8787"
+      APP_BASE_URL: http://localhost:8787
+      # SMTP (opcional)
+      # SMTP_HOST: smtp.gmail.com
+      # SMTP_PORT: 587
+      # SMTP_USER: tu-email@gmail.com
+      # SMTP_PASS: tu-password-de-aplicacion
+      # Stripe (opcional)
+      # STRIPE_SECRET_KEY: sk_test_...
+      # STRIPE_WEBHOOK_SECRET: whsec_...
+    ports:
+      - "8787:8787"
+    volumes:
+      # Montar código para hot-reload en desarrollo
+      - ./apps/shop-server:/app/apps/shop-server:ro
+      - ./packages:/app/packages:ro
+      # Datos persistentes (si usas SQLite)
+      - ./data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Para desarrollo con hot-reload, usa el comando override:
+    # command: node --watch apps/shop-server/src/index.js
+    # Nota: Node --watch requiere Node 19+, en 22 funciona nativamente
+
+  # Worker para jobs en segundo plano (opcional - separar del web)
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: obd2-worker
+    command: node apps/shop-server/src/worker.js
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://obd2:${POSTGRES_PASSWORD:-obd2secret}@postgres:5432/obd2_garage?sslmode=disable
+      JWT_KEY: ${JWT_KEY:-clave-desarrollo-super-secreta-cambiar-en-produccion}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - worker  # solo se levanta con: docker compose --profile worker up
+
+  # pgAdmin (opcional - interfaz web para PostgreSQL)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: obd2-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@obd2.local
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    profiles:
+      - tools  # solo se levanta con: docker compose --profile tools up
+
+volumes:
+  postgres_data:

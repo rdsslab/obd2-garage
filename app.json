@@ -1,0 +1,106 @@
+{
+  "name": "OBD2 Garage Workshop",
+  "description": "SaaS multitenant para talleres: diagnóstico OBD2, mantenimiento, facturación, notificaciones",
+  "repository": "https://github.com/rdsslab/obd2-garage",
+  "logo": "https://raw.githubusercontent.com/rdsslab/obd2-garage/main/apps/shop-server/public/icon.svg",
+  "keywords": ["obd2", "diagnostics", "workshop", "saas", "multitenant"],
+  "image": "heroku/nodejs",
+  "stack": "container",
+  "buildpacks": [],
+  "addons": [
+    {
+      "plan": "heroku-postgresql:essential-0",
+      "as": "DATABASE"
+    }
+  ],
+  "env": {
+    "NODE_ENV": {
+      "description": "Entorno de ejecución",
+      "value": "production",
+      "required": true
+    },
+    "JWT_KEY": {
+      "description": "Clave secreta para firmar JWT (≥ 16 caracteres). Se genera una al azar si no se define.",
+      "required": false,
+      "generator": "secret"
+    },
+    "ALLOW_REGISTRATION": {
+      "description": "Permitir registro de nuevos talleres",
+      "value": "false",
+      "required": true
+    },
+    "CORS_ORIGINS": {
+      "description": "Orígenes CORS permitidos (separados por comas)",
+      "value": "https://${HEROKU_APP_NAME}.herokuapp.com",
+      "required": true
+    },
+    "APP_BASE_URL": {
+      "description": "URL base pública de la app (para enlaces en correos)",
+      "value": "https://${HEROKU_APP_NAME}.herokuapp.com",
+      "required": true
+    },
+    "MAX_BODY_BYTES": {
+      "description": "Límite de cuerpo HTTP (8 MB para fotos en base64)",
+      "value": "8388608",
+      "required": true
+    },
+    "LOGIN_ATTEMPTS_PER_MINUTE": {
+      "description": "Intentos de login por minuto",
+      "value": "20",
+      "required": true
+    },
+    "PAIRING_ATTEMPTS_PER_MINUTE": {
+      "description": "Intentos de emparejamiento por minuto",
+      "value": "30",
+      "required": true
+    },
+    "PURGE_BATCH_SIZE": {
+      "description": "Tamaño de lote para purga",
+      "value": "1000",
+      "required": true
+    },
+    "SMTP_HOST": {
+      "description": "Servidor SMTP para notificaciones (opcional)",
+      "required": false
+    },
+    "SMTP_PORT": {
+      "description": "Puerto SMTP",
+      "value": "587",
+      "required": false
+    },
+    "SMTP_SECURE": {
+      "description": "Usar TLS implícito (465)",
+      "value": "false",
+      "required": false
+    },
+    "SMTP_USER": {
+      "description": "Usuario SMTP",
+      "required": false
+    },
+    "SMTP_PASS": {
+      "description": "Contraseña SMTP",
+      "required": false
+    },
+    "SMTP_FROM": {
+      "description": "Remitente emails",
+      "required": false
+    },
+    "STRIPE_SECRET_KEY": {
+      "description": "Clave secreta Stripe (opcional, para facturación automática)",
+      "required": false
+    },
+    "STRIPE_WEBHOOK_SECRET": {
+      "description": "Secreto webhook Stripe",
+      "required": false
+    }
+  },
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "eco"
+    }
+  },
+  "scripts": {
+    "postdeploy": "echo 'Despliegue completado. Verifica /api/obd2-garage/health'"
+  }
+}

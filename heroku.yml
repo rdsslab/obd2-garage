@@ -1,0 +1,38 @@
+# heroku.yml - Despliegue en Heroku usando contenedores
+# Requiere: heroku stack:set container
+# Despliegue: git push heroku main
+
+build:
+  docker:
+    web: Dockerfile
+  config:
+    # Variables de build (disponibles durante `docker build`)
+    NODE_ENV: production
+
+run:
+  web: node apps/shop-server/src/index.js
+  # worker: node apps/shop-server/src/worker.js  # para separar jobs
+
+release:
+  # Migraciones y verificaciones post-deploy
+  command: node apps/shop-server/src/release.js
+
+# Addons recomendados (se crean automáticamente en primer deploy)
+addons:
+  - heroku-postgresql:essential-0  # PostgreSQL gratis (10k rows, 1GB)
+  # - heroku-redis:mini            # Redis para colas/sesiones (opcional)
+  # - sendgrid:starter             # Email transaccional (opcional)
+
+# Variables de entorno por defecto (sobrescribibles en dashboard Heroku)
+config:
+  NODE_ENV: production
+  ALLOW_REGISTRATION: "false"
+  LOGIN_ATTEMPTS_PER_MINUTE: "20"
+  PAIRING_ATTEMPTS_PER_MINUTE: "30"
+  PURGE_BATCH_SIZE: "1000"
+  MAX_BODY_BYTES: "8388608"
+  # JWT_KEY: se genera automáticamente si no existe (ver config.js)
+  # DATABASE_URL: la pone Heroku Postgres automáticamente
+  # APP_BASE_URL: se pone al crear la app (https://<app>.herokuapp.com)
+  # SMTP_*: configurar en dashboard para notificaciones
+  # STRIPE_*: configurar en dashboard para facturación

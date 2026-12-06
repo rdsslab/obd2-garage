@@ -13,11 +13,25 @@
     "cli": "npm start -w @obdii/cli",
     "server": "npm start -w @obdii/server --",
     "shop": "node apps/shop-server/src/index.js",
+    "shop:dev": "node --watch apps/shop-server/src/index.js",
     "test": "npm test --workspaces --if-present",
+    "test:shop": "npm test -w @obd2/shop-server",
     "pwa": "npm start -w @obdii/pwa",
     "pwa:build": "npm run build -w @obdii/pwa",
-    "esp32:mock": "node firmware/esp32-elm327/tools/mock-server.mjs"
+    "pwa:dev": "npm run dev -w @obdii/pwa",
+    "esp32:mock": "node firmware/esp32-elm327/tools/mock-server.mjs",
+    "docker:build": "docker build -t obd2-garage .",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f app",
+    "heroku:create": "heroku create --stack container",
+    "heroku:deploy": "git push heroku main",
+    "heroku:logs": "heroku logs --tail",
+    "release": "node apps/shop-server/src/release.js"
   },
   "author": "edwinspire",
-  "license": "ISC"
+  "license": "ISC",
+  "engines": {
+    "node": ">=22.5"
+  }
 }
