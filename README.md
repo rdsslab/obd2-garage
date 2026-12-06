@@ -222,6 +222,15 @@ historial local de lecturas (12 meses) y la tarjeta **Taller** indica cuántos
 datos están pendientes, cuántos esperan permiso y permite «Sincronizar ahora»
 con reintento automático al volver la conexión.
 
+**Adjuntos:** la ficha del vehículo incluye una galería de fotos y facturas.
+Se suben imágenes (JPEG, PNG, WebP, GIF, HEIC) o PDF de hasta 5 MB; el
+navegador reduce las fotos a 1,5 MB antes de enviarlas. El servidor guarda el
+archivo como BLOB, calcula su SHA-256 y lo descarga con el `mime` correcto. Al
+registrar combustible, gastos o servicios se puede adjuntar la factura en el
+mismo formulario. El permiso de vínculo `attachments` permite a la app del
+cliente subir adjuntos de su vehículo; borrar queda reservado al autor o a
+owner/admin y se audita.
+
 Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
 `CORS_ORIGINS`, `MAX_BODY_BYTES`, `LOGIN_ATTEMPTS_PER_MINUTE`. Rutas base:
 `/api/obd2-garage/...` (con sufijo de entorno opcional, p. ej.

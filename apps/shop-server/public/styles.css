@@ -119,4 +119,11 @@ input, select, textarea {
 .empty { color: var(--muted); padding: 14px 0; }
 details.form-box { margin-top: 10px; }
 details.form-box summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+.attachment-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin-top: 12px; }
+.attachment { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.attachment img, .attachment-file { display: block; width: 100%; height: 130px; object-fit: cover; background: var(--bg); }
+.attachment-file { display: grid; place-items: center; font-weight: 800; color: var(--muted); letter-spacing: .08em; }
+.attachment figcaption { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 10px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.attachment figcaption strong { color: var(--ink); }
+.attachment-failed { display: grid; place-items: center; color: var(--bad); font-size: 12px; }
 @media print { .topbar, .tabs, button, details.form-box { display: none !important; } }

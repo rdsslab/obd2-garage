@@ -6,7 +6,7 @@
  * nunca pasan por aquí: escrituras por la cola del motor y lecturas por la
  * caché de lectura (IndexedDB). Nunca se cachea la API ni /health.
  */
-const CACHE = 'shop-shell-v2';
+const CACHE = 'shop-shell-v3';
 const SHELL = [
     '/', '/index.html', '/styles.css', '/app.js', '/icon.svg', '/manifest.webmanifest',
     '/vendor/shop-core/index.js', '/vendor/shop-core/ids.js', '/vendor/shop-core/roles.js',

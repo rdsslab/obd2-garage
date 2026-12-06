@@ -10,7 +10,7 @@
  * guarda qué versión tiene la base.
  */
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /**
  * Catálogos globales (org_id NULL) con UUID fijos: idempotentes y estables
@@ -441,6 +441,34 @@ export const MIGRATIONS = [
                 UNIQUE (recording_id, seq)
             )`,
             `CREATE INDEX IF NOT EXISTS idx_recording_chunk_recording ON recording_chunk (recording_id, seq)`,
+        ],
+    },
+    {
+        version: 6,
+        statements: [
+            // Adjuntos (docs §4.7): fotos de factura y documentos. En SQLite el
+            // BLOB es nativo; al portar a PostgreSQL/MySQL se sustituye por
+            // BYTEA/LONGBLOB sin cambiar el resto del esquema. `data` nunca
+            // sale en los listados: solo en la descarga binaria.
+            `CREATE TABLE IF NOT EXISTS attachment (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                entity TEXT NOT NULL DEFAULT 'vehicle',
+                entity_id TEXT,
+                kind TEXT NOT NULL DEFAULT 'photo',
+                mime TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL,
+                sha256 TEXT NOT NULL,
+                data BLOB NOT NULL,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                deleted_at TEXT
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_attachment_vehicle ON attachment (org_id, vehicle_id, created_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_attachment_entity ON attachment (entity, entity_id)`,
+            `CREATE INDEX IF NOT EXISTS idx_attachment_sha ON attachment (org_id, sha256)`,
         ],
     },
 ];

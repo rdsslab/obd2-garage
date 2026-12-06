@@ -28,6 +28,7 @@ import { registerBookRoutes } from './routes-book.js';
 import { registerSyncRoutes } from './routes-sync.js';
 import { registerLinkRoutes } from './routes-links.js';
 import { registerDiagnosticsRoutes } from './routes-diagnostics.js';
+import { registerAttachmentRoutes } from './routes-attachments.js';
 
 /** Versión del paquete para /health y el panel de conexión. */
 const PACKAGE_VERSION = JSON.parse(
@@ -115,6 +116,7 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
             'Vary': 'Origin',
             'Access-Control-Allow-Methods': 'GET,POST,PATCH,DELETE,OPTIONS',
             'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Org-Id',
+            'Access-Control-Expose-Headers': 'Content-Type,Content-Length,Content-Disposition',
             'Access-Control-Max-Age': '600',
         } : {};
     };
@@ -350,6 +352,21 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
             }
 
             const result = (await route.handler(ctx)) ?? {};
+            if (result && typeof result === 'object' && result.binary) {
+                const {
+                    status = 200, mime = 'application/octet-stream', body, filename = null,
+                } = result.binary;
+                const headers = { 'Content-Type': mime, 'X-Content-Type-Options': 'nosniff', ...cors };
+                if (body != null) headers['Content-Length'] = String(body.length ?? body.byteLength ?? 0);
+                if (filename) {
+                    const safe = String(filename).replace(/[^\w.\-]+/g, '_');
+                    headers['Content-Disposition'] = `inline; filename="${safe}"`;
+                }
+                res.writeHead(status, headers);
+                res.end(body ?? '');
+                log('info', `${req.method} ${pathname} ${status} ${Date.now() - started}ms`);
+                return;
+            }
             const { status = 200, ...payload } = typeof result === 'object' && !Array.isArray(result)
                 ? result : { body: result };
             send(status, status === 204 ? null : payload);
@@ -754,6 +771,7 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
     // ------------------------------------------- diagnóstico y grabaciones (§8.6)
 
     registerDiagnosticsRoutes(router, { store, db, audit });
+    registerAttachmentRoutes(router, { store, db, audit });
 
     return { handle, store, config, jwtKey, router };
 }

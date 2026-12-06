@@ -1,6 +1,6 @@
 # Arquitectura del producto OBD2 Garage
 
-Estado: **Fase 3 completada (tag `v0.3.0-fase3`); Fase 4 en curso (4.1 servidor de diagnóstico y 4.2 subida desde la PWA personal, esquema v5)**.
+Estado: **Fase 3 completada (tag `v0.3.0-fase3`); Fase 4 en curso (4.1 diagnóstico, 4.2 subida desde la PWA personal y 4.3 adjuntos, esquema v6)**.
 Este documento es la fuente de verdad para el esquema de datos, el contrato de
 sincronización, la retención y el catálogo de endpoints del servidor. Cualquier
 cambio de alcance se anota aquí antes de implementarlo.
@@ -362,6 +362,27 @@ attachment (
   defecto). Se bajará a 25 MB para este producto.
 - Alternativa futura: S3/R2. La columna `data` se sustituiría por `storage_key`
   sin cambiar el resto del esquema.
+
+Implementación v1 (esquema v6, `apps/shop-server`):
+
+- `attachment.data` es un BLOB nativo de SQLite. El cuerpo HTTP es JSON, así
+  que la subida viaja en base64 (también se acepta una data URL); por eso
+  `MAX_BODY_BYTES` sube a 8 MB por defecto (una foto de 5 MB ocupa ~6,7 MB en
+  base64). El límite propio de adjunto es 5 MB.
+- MIME permitidos: JPEG, PNG, WebP, GIF, HEIC/HEIF y PDF. El servidor calcula
+  `size_bytes` y `sha256`; si el cliente envía `sha256` se usa solo como
+  comprobación y un desajuste devuelve 400.
+- `entity` puede ser `vehicle`, `fuel_entry`, `expense`, `maintenance_plan`,
+  `maintenance_record`, `dtc_event`, `anomaly` o `recording`. El servidor
+  comprueba que la entidad pertenece al vehículo indicado antes de guardar.
+- La PWA de taller reduce las imágenes en el navegador (máximo 1.800 px de
+  lado, JPEG ≤ 1,5 MB) y ofrece un formulario opcional de factura/foto al
+  registrar combustible, gastos y servicios. La galería descarga con el
+  `mime` y el nombre originales; las miniaturas se piden con el token y se
+  muestran con `blob:` (nunca se expone el token en una URL).
+- El token de vínculo solo puede subir/descargar adjuntos de SU vehículo y
+  solo con el permiso granular `attachments`; no puede borrar (la ruta de
+  borrado es de organización).
 
 ### 4.8 Recordatorios y correo
 
@@ -860,9 +881,27 @@ Implementación de la PWA personal (fase 4.2):
 
 | Método | Ruta | Rol | Propósito |
 |---|---|---|---|
-| POST | `/attachments` | técnico | Subir foto (base64/multipart). |
+| POST | `/attachments` | técnico | Subir foto o PDF (base64 o data URL). |
 | GET | `/attachments/:id` | miembro | Descargar con `mime` correcto. |
 | DELETE | `/attachments/:id` | autor/admin | Borrar (auditado). |
+
+Implementación (fase 4.3):
+
+- `GET /attachments` lista metadatos (nunca el BLOB) filtrado por organización,
+  vehículo, entidad, `entityId` y `kind`; el vínculo se limita a su vehículo y
+  `customer` a los vehículos de su ficha.
+- `GET /attachments/:id` devuelve binario con `Content-Type` y
+  `Content-Disposition: inline; filename="…"`. `app.js` detecta la respuesta
+  `{ binary: { mime, body, filename } }` y escribe el Buffer sin pasar por
+  JSON; CORS expone `Content-Type`, `Content-Length` y `Content-Disposition`.
+- `POST /attachments` acepta base64 o data URL, valida MIME, tamaño (≤ 5 MB) y
+  pertenencia de la entidad al vehículo, y calcula `sha256` en el servidor.
+  Con token de vínculo exige el permiso `attachments` y fuerza el vehículo del
+  token. `DELETE` es solo para autor/owner/admin y queda auditado; el vínculo
+  no puede borrar.
+- Pruebas: 4 nuevas en `apps/shop-server/test/attachments.test.js` (subida y
+  descarga binaria, permiso del vínculo, aislamiento entre talleres y
+  validación de MIME/base64/sha/entidad/tamaño).
 
 ### 8.8 Sincronización
 
@@ -937,7 +976,9 @@ Implementación de la PWA personal (fase 4.2):
 6. **Sin `fs` en el sandbox.** Las fotos van a la base de datos (BLOB) o a
    almacenamiento externo por `fetch`. v1: base de datos.
 7. **Límite de cuerpo.** `MAX_FILE_SIZE_UPLOAD=100` MB por defecto; se baja a
-   25 MB. El límite real de fotos es 5 MB.
+   25 MB. El límite real de fotos es 5 MB. En `apps/shop-server`,
+   `MAX_BODY_BYTES` es 8 MB por defecto para que quepa una foto de 5 MB en
+   base64; las grabaciones cortan bloques de 4 MB.
 8. **Timeout de VM.** 60 s por endpoint. La subida de bloques debe ser pequeña
    (≤ 5 MB) y las tareas de purga, por lotes.
 9. **SQLite en Heroku.** El sistema de archivos es efímero; el SaaS usa
@@ -1176,7 +1217,13 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   al recuperar red; estado y botón «Sincronizar ahora» en la tarjeta «Taller».
   La pestaña Códigos muestra el historial local de lecturas (fecha, códigos,
   MIL, borrados), no solo la última.
-- [ ] Fotos de factura en BD.
+- [x] 4.3 Fotos y facturas en la base (esquema v6): tabla `attachment` con
+  BLOB, endpoints §8.7 (subida base64, lista de metadatos, descarga binaria y
+  borrado auditado), permiso granular `attachments` para el vínculo y galería
+  en la ficha del vehículo. La PWA de taller reduce las imágenes antes de
+  subirlas y permite adjuntar factura/foto al registrar combustible, gastos y
+  servicios. `MAX_BODY_BYTES` sube a 8 MB para que quepa una foto de 5 MB en
+  base64.
 - Reportes de próximos mantenimientos y costos.
 - Correo automático y cola de notificaciones.
 - Purga por fechas de datos de negocio (la de metadatos de sincronización y

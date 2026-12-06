@@ -11,13 +11,16 @@
  * servidor (no se confía en los del cliente) y son idempotentes por `seq`.
  */
 import {
-    uuidv7, canAccessVehicle,
+    uuidv7,
 } from '@obd2/shop-core';
-import { forbidden, notFound, badRequest, conflict } from './errors.js';
+import { notFound, badRequest, conflict } from './errors.js';
 import { transaction } from './db.js';
+import {
+    isLink, readableVehicle, assertLinkVehicleBody, assertLinkPermission, vehicleListFilters,
+} from './access.js';
 
 const MAX_CODES = 200;
-const MAX_CHUNK_BYTES = 4 * 1024 * 1024; // el lote completo ya está limitado a 5 MB
+const MAX_CHUNK_BYTES = 4 * 1024 * 1024; // el cuerpo completo admite hasta 8 MB (adjuntos)
 const SEVERITIES = Object.freeze(['info', 'warning', 'critical']);
 const ANOMALY_STATUSES = Object.freeze(['open', 'acknowledged', 'closed']);
 const DAY_MS = 24 * 3600 * 1000;
@@ -42,61 +45,16 @@ const pageParams = (query) => ({
     offset: Math.max(0, Number(query.get('offset')) || 0),
 });
 
-const isLink = (ctx) => ctx.authType === 'link';
-
 /** Si la lista pide un vehículo, se valida el acceso antes de filtrar. */
 const assertListVehicle = (store, ctx) => {
     const requested = ctx.query.get('vehicle');
     if (requested) readableVehicle(store, ctx, requested);
 };
 
-/** Vehículo legible para el actor (link: solo el suyo). */
-function readableVehicle(store, ctx, vehicleId) {
-    if (isLink(ctx)) {
-        if (String(vehicleId) !== String(ctx.vehicleId)) {
-            throw notFound('Vehículo no encontrado');
-        }
-        return store.getVehicle(ctx.orgId, ctx.vehicleId);
-    }
-    const vehicle = store.getVehicle(ctx.orgId, vehicleId);
-    if (!vehicle || !canAccessVehicle({ role: ctx.role, userId: ctx.userId }, vehicle)) {
-        throw notFound('Vehículo no encontrado');
-    }
-    return vehicle;
-}
-
-/** El vínculo no puede apuntar a otro vehículo ni intentarlo. */
-function assertLinkVehicleBody(ctx) {
-    if (isLink(ctx) && ctx.body?.vehicleId && String(ctx.body.vehicleId) !== String(ctx.vehicleId)) {
-        throw notFound('Vehículo no encontrado');
-    }
-}
-
-function assertLinkPermission(store, ctx, ...kinds) {
-    if (!isLink(ctx)) return;
-    const link = store.getVehicleLinkById(ctx.linkId);
-    if (!link || link.status !== 'active') throw forbidden('El vínculo ya no está activo');
-    if (!kinds.some(kind => link.permissions?.[kind])) {
-        throw forbidden('La app del cliente no autorizó subir este tipo de dato');
-    }
-}
-
 /** Filtros de lista compartidos, con el filtro de customer por vehículos. */
 function listFilters(store, ctx) {
     const { limit, offset } = pageParams(ctx.query);
-    const filters = { limit, offset };
-    if (ctx.query.get('vehicle')) filters.vehicleId = ctx.query.get('vehicle');
-    if (ctx.query.get('from')) filters.from = ctx.query.get('from');
-    if (ctx.query.get('to')) filters.to = ctx.query.get('to');
-    if (isLink(ctx)) {
-        filters.vehicleId = ctx.vehicleId;
-    } else if (ctx.role === 'customer') {
-        const own = store.getCustomerByUser(ctx.orgId, ctx.userId);
-        filters.vehicleIds = own
-            ? store.listVehicles(ctx.orgId, { customerId: own.id, limit: 200 }).items.map(v => v.id)
-            : [];
-    }
-    return filters;
+    return vehicleListFilters(store, ctx, { limit, offset });
 }
 
 export function registerDiagnosticsRoutes(router, { store, db, audit }) {

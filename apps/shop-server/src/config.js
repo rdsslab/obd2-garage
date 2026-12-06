@@ -34,8 +34,8 @@ export function loadConfig(env = process.env) {
         jwtTtlSeconds: int(env.JWT_TTL_SECONDS, 12 * 3600),
         allowRegistration: bool(env.ALLOW_REGISTRATION, !isProd),
         corsOrigins: list(env.CORS_ORIGINS),
-        // 5 MB: los lotes de sincronización admiten hasta 5 MB (docs §7.2).
-        maxBodyBytes: int(env.MAX_BODY_BYTES, 5 * 1024 * 1024),
+        // 8 MB: una foto de 5 MB viaja como base64 (~6,7 MB) dentro del JSON.
+        maxBodyBytes: int(env.MAX_BODY_BYTES, 8 * 1024 * 1024),
         loginAttemptsPerMinute: int(env.LOGIN_ATTEMPTS_PER_MINUTE, 20),
         pairingAttemptsPerMinute: int(env.PAIRING_ATTEMPTS_PER_MINUTE, 30),
         purgeBatchSize: int(env.PURGE_BATCH_SIZE, 1000),

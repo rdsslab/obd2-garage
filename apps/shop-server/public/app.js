@@ -126,6 +126,32 @@ function scheduleCacheRefresh(delay = 400) {
     cacheRefreshTimer = setTimeout(() => refreshCache(), delay);
 }
 
+/**
+ * GET binario (adjuntos) con la misma autenticación. La descarga no pasa por
+ * la caché de lectura: un adjunto no cambia y siempre se pide al servidor.
+ */
+async function apiBlob(path) {
+    const headers = {};
+    if (state.token) headers.authorization = `Bearer ${state.token}`;
+    if (state.orgId) headers['x-org-id'] = state.orgId;
+    let res;
+    try {
+        res = await fetch(`/api/obd2-garage${path}`, { headers });
+    } catch {
+        throw new Error('Sin conexión con el servidor');
+    }
+    if (!res.ok) {
+        const text = await res.text();
+        let payload = null;
+        try { payload = text ? JSON.parse(text) : null; } catch { /* respuesta no JSON */ }
+        if (res.status === 401) logout();
+        throw new ApiError(payload ?? { error: 'No se pudo descargar el archivo' }, res.status);
+    }
+    const disposition = res.headers.get('content-disposition') ?? '';
+    const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null;
+    return { blob: await res.blob(), filename };
+}
+
 // ------------------------------------------------------------------ lecturas sin red
 
 /**
@@ -726,6 +752,207 @@ function bindDiagnostics() {
     }));
 }
 
+// ------------------------------------------------------------ adjuntos (docs §8.7)
+
+const ATTACHMENT_KIND_LABEL = {
+    photo: 'Foto', invoice: 'Factura', document: 'Documento', other: 'Otro',
+};
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+const TARGET_IMAGE_BYTES = 1.5 * 1024 * 1024;
+const MAX_IMAGE_SIDE = 1800;
+const attachmentUrls = new Map();
+
+const fmtBytes = (bytes) => {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+};
+const attachmentExt = (mime) => ({
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+    'image/gif': 'gif', 'image/heic': 'heic', 'image/heif': 'heif',
+    'application/pdf': 'pdf',
+}[mime] ?? 'bin');
+
+const canDeleteAttachment = (attachment) => can('attachment.write')
+    && (['owner', 'admin'].includes(state.role) || attachment.createdBy === state.user?.id);
+
+const blobToBase64 = async (blob) => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(binary);
+};
+
+const loadImage = (url) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    img.src = url;
+});
+
+/** Reduce fotos grandes a JPEG ≤ 1,5 MB antes de subirlas (docs §4.7). */
+async function compressImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+        const img = await loadImage(url);
+        const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(img.width || 1, img.height || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+        const ctx2d = canvas.getContext('2d');
+        ctx2d.fillStyle = '#fff';
+        ctx2d.fillRect(0, 0, canvas.width, canvas.height);
+        ctx2d.drawImage(img, 0, 0, canvas.width, canvas.height);
+        let quality = 0.82;
+        let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+        while (blob && blob.size > TARGET_IMAGE_BYTES && quality > 0.5) {
+            quality -= 0.1;
+            blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+        }
+        if (!blob) throw new Error('No se pudo procesar la imagen');
+        return { blob, mime: 'image/jpeg' };
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+/** Archivo del `<input type=file>` → { mime, data } listo para el servidor. */
+async function prepareAttachment(file) {
+    if (!file || !file.size) return null;
+    if (file.size > MAX_ATTACHMENT_BYTES) throw new Error('El adjunto supera 5 MB');
+    if (file.type.startsWith('image/')) {
+        try {
+            const { blob, mime } = await compressImage(file);
+            return { mime, data: await blobToBase64(blob), size: blob.size };
+        } catch { /* formatos que el canvas no lee (p. ej. HEIC) se envían tal cual */ }
+    }
+    return { mime: file.type || 'application/octet-stream', data: await blobToBase64(file), size: file.size };
+}
+
+async function uploadAttachment(file, { vehicleId, entity = 'vehicle', entityId = null, kind = 'photo' }) {
+    const prepared = await prepareAttachment(file);
+    if (!prepared) return null;
+    const { attachment } = await api('/attachments', {
+        method: 'POST',
+        body: { vehicleId, entity, entityId, kind, mime: prepared.mime, data: prepared.data },
+    });
+    return attachment;
+}
+
+/** Adjunta el archivo opcional de un formulario; nunca hace fallar el alta. */
+async function attachOptional(form, vehicleId, { entity, entityId, kind = 'invoice' }) {
+    const file = form.querySelector('input[name=attachment]')?.files?.[0];
+    if (!file) return null;
+    try {
+        const attachment = await uploadAttachment(file, { vehicleId, entity, entityId, kind });
+        if (attachment) toast('Adjunto guardado');
+        return attachment;
+    } catch (err) {
+        banner(`Adjunto no subido: ${describeError(err)}`);
+        return null;
+    }
+}
+
+const attachmentGallery = (attachments) => {
+    if (!attachments.items.length) return '<p class="empty">Sin fotos ni facturas.</p>';
+    return `<div class="attachment-grid">${attachments.items.map(a => `
+      <figure class="attachment" data-attachment="${esc(a.id)}">
+        ${a.mime.startsWith('image/')
+            ? `<img alt="${esc(ATTACHMENT_KIND_LABEL[a.kind] ?? a.kind)}" data-attachment-thumb="${esc(a.id)}">`
+            : `<div class="attachment-file">${esc(attachmentExt(a.mime).toUpperCase())}</div>`}
+        <figcaption>
+          <span><strong>${esc(ATTACHMENT_KIND_LABEL[a.kind] ?? a.kind)}</strong> · ${fmtBytes(a.sizeBytes)}</span>
+          <span class="row-actions">
+            <button class="ghost small" data-attachment-download="${esc(a.id)}"
+              data-filename="${esc(`${a.entity}-${a.id}.${attachmentExt(a.mime)}`)}">Descargar</button>
+            ${canDeleteAttachment(a) ? `<button class="ghost small" data-del-attachment="${esc(a.id)}">✕</button>` : ''}
+          </span>
+        </figcaption>
+      </figure>`).join('')}</div>`;
+};
+
+const attachmentsCard = (vehicleId, attachments) => `
+  <div class="card" id="card-attachments" data-vehicle="${esc(vehicleId)}">
+    <h2>Adjuntos (${attachments.items.length})</h2>
+    <p class="muted">Fotos de factura y documentos del vehículo. Se guardan en la base del taller;
+      las imágenes se reducen a 1,5 MB antes de subirlas (máximo 5 MB).</p>
+    ${attachmentGallery(attachments)}
+    ${can('attachment.write') ? `
+    <details class="form-box">
+      <summary>Subir adjunto</summary>
+      <form id="form-attachment" data-vehicle="${esc(vehicleId)}" class="inline">
+        <label>Tipo<select name="kind">
+          <option value="invoice">Factura</option>
+          <option value="photo">Foto</option>
+          <option value="document">Documento</option>
+          <option value="other">Otro</option>
+        </select></label>
+        <label>Archivo<input type="file" name="file" accept="image/*,application/pdf" required></label>
+        <button class="primary">Subir</button>
+      </form>
+    </details>` : ''}
+  </div>`;
+
+async function attachmentObjectUrl(id) {
+    if (attachmentUrls.has(id)) return attachmentUrls.get(id);
+    const { blob } = await apiBlob(`/attachments/${id}`);
+    const url = URL.createObjectURL(blob);
+    attachmentUrls.set(id, url);
+    return url;
+}
+
+function bindAttachments(vehicleId) {
+    const card = $('#card-attachments');
+    if (!card) return;
+    card.querySelectorAll('[data-attachment-thumb]').forEach(async (img) => {
+        try { img.src = await attachmentObjectUrl(img.dataset.attachmentThumb); } catch { /* queda el hueco */ }
+    });
+    card.querySelectorAll('[data-attachment-download]').forEach(btn => btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+            const { blob, filename } = await apiBlob(`/attachments/${btn.dataset.attachmentDownload}`);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename || btn.dataset.filename || 'adjunto';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        } catch (err) { banner(describeError(err)); }
+        btn.disabled = false;
+    }));
+    card.querySelectorAll('[data-del-attachment]').forEach(btn => btn.addEventListener('click', async () => {
+        if (!confirm('¿Borrar el adjunto? La acción queda auditada.')) return;
+        try {
+            await api(`/attachments/${btn.dataset.delAttachment}`, { method: 'DELETE' });
+            const url = attachmentUrls.get(btn.dataset.delAttachment);
+            if (url) { URL.revokeObjectURL(url); attachmentUrls.delete(btn.dataset.delAttachment); }
+            toast('Adjunto borrado');
+            route();
+        } catch (err) { banner(describeError(err)); }
+    }));
+    const form = $('#form-attachment');
+    form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const button = form.querySelector('button');
+        button.disabled = true;
+        try {
+            await uploadAttachment(form.querySelector('input[name=file]').files[0], {
+                vehicleId, kind: form.querySelector('select[name=kind]').value,
+            });
+            toast('Adjunto subido');
+            route();
+        } catch (err) {
+            banner(describeError(err));
+            button.disabled = false;
+        }
+    });
+}
+
 function pairingCard(vehicleId, linksData) {
     const links = linksData.items ?? [];
     const version = state.appVersion ? `<span class="tag">app v${esc(state.appVersion)}</span>` : '';
@@ -816,11 +1043,12 @@ async function viewVehicle(id) {
     const totals = metrics.totals.map(t => metricCard(
         `Total ${t.currency}`, fmtMoney(t.totalCents, t.currency))).join('');
 
-    const [linksData, dtc, anomalies, recordings] = await Promise.all([
+    const [linksData, dtc, anomalies, recordings, attachments] = await Promise.all([
         api(`/vehicle-links?vehicle=${id}`).catch(() => ({ items: [] })),
         api(`/dtc-events?vehicle=${id}&limit=50`).catch(() => ({ items: [] })),
         api(`/anomalies?vehicle=${id}&limit=50`).catch(() => ({ items: [] })),
         api(`/recordings?vehicle=${id}&limit=50`).catch(() => ({ items: [] })),
+        api(`/attachments?vehicle=${id}&limit=50`).catch(() => ({ items: [] })),
     ]);
     $('#view').innerHTML = `
     <div class="card">
@@ -844,6 +1072,7 @@ async function viewVehicle(id) {
     </div>
     ${pairingCard(id, linksData)}
     ${diagnosticsCards({ dtc, anomalies, recordings })}
+    ${attachmentsCard(id, attachments)}
     <div class="grid cols-2">
       <div class="card">
         <h2>Combustible</h2>
@@ -876,6 +1105,7 @@ async function viewVehicle(id) {
     });
     bindPairing(id);
     bindDiagnostics();
+    bindAttachments(id);
     bindFuelForm(id);
     bindExpenseForm(id);
     bindPlanAndRecordForms(id);
@@ -950,6 +1180,7 @@ const fuelForm = (vehicleId) => `
         <option value="">—</option>
         ${state.caches.fuelTypes.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}
       </select></label>
+      <label>Factura/foto<input type="file" name="attachment" accept="image/*,application/pdf"></label>
       <button class="primary">Registrar</button>
     </form>
   </details>`;
@@ -963,6 +1194,7 @@ const expenseForm = (vehicleId) => `
       <label>Odómetro (m)<input type="number" name="odometerM" min="0"></label>
       <label>Monto<input type="number" step="0.01" name="amount" required></label>
       <label>Proveedor<input name="vendor" maxlength="120"></label>
+      <label>Factura/foto<input type="file" name="attachment" accept="image/*,application/pdf"></label>
       <button class="primary">Registrar</button>
     </form>
   </details>`;
@@ -996,6 +1228,7 @@ const planAndRecordForms = (vehicleId) => `
       <label>Repuestos<input type="number" step="0.01" name="parts"></label>
       <label>Total<input type="number" step="0.01" name="total" required></label>
       <label>Proveedor<input name="vendor" maxlength="120"></label>
+      <label>Factura/foto<input type="file" name="attachment" accept="image/*,application/pdf"></label>
       <button class="primary">Registrar</button>
     </form>
   </details>`;
@@ -1029,7 +1262,12 @@ function bindFuelForm(vehicleId) {
                 method: 'POST', body,
                 sync: { entity: 'fuel_entry', op: 'upsert', id: localId, data: body },
             });
-            if (!res.queued) toast('Llenado registrado');
+            if (!res.queued) {
+                await attachOptional(form, vehicleId, {
+                    entity: 'fuel_entry', entityId: res.entry?.id, kind: 'invoice',
+                });
+                toast('Llenado registrado');
+            }
             route();
         } catch (err) { banner(describeError(err)); }
     });
@@ -1067,7 +1305,12 @@ function bindExpenseForm(vehicleId) {
                 method: 'POST', body,
                 sync: { entity: 'expense', op: 'upsert', id: localId, data: body },
             });
-            if (!res.queued) toast('Gasto registrado');
+            if (!res.queued) {
+                await attachOptional(form, vehicleId, {
+                    entity: 'expense', entityId: res.expense?.id, kind: 'invoice',
+                });
+                toast('Gasto registrado');
+            }
             route();
         } catch (err) { banner(describeError(err)); }
     });
@@ -1150,7 +1393,12 @@ function bindPlanAndRecordForms(vehicleId) {
                 method: 'POST', body,
                 sync: { entity: 'maintenance_record', op: 'upsert', id: localId, data: body },
             });
-            if (!res.queued) toast('Servicio registrado');
+            if (!res.queued) {
+                await attachOptional(recordForm, vehicleId, {
+                    entity: 'maintenance_record', entityId: res.record?.id, kind: 'invoice',
+                });
+                toast('Servicio registrado');
+            }
             route();
         } catch (err) { banner(describeError(err)); }
     });
