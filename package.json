@@ -16,6 +16,8 @@
     "shop:dev": "node --watch apps/shop-server/src/index.js",
     "test": "npm test --workspaces --if-present",
     "test:shop": "npm test -w @obd2/shop-server",
+    "test:load": "node --test tests/load/api-load.test.js",
+    "test:load:k6": "k6 run tests/load/k6-load.js",
     "pwa": "npm start -w @obdii/pwa",
     "pwa:build": "npm run build -w @obdii/pwa",
     "pwa:dev": "npm run dev -w @obdii/pwa",
@@ -27,7 +29,11 @@
     "heroku:create": "heroku create --stack container",
     "heroku:deploy": "git push heroku main",
     "heroku:logs": "heroku logs --tail",
-    "release": "node apps/shop-server/src/release.js"
+    "release": "node apps/shop-server/src/release.js",
+    "backup": "./scripts/backup.sh",
+    "monitor": "./scripts/monitor.sh",
+    "monitor:check": "./scripts/monitor.sh check --json",
+    "monitor:alerts": "./scripts/monitor.sh alerts --json"
   },
   "author": "edwinspire",
   "license": "ISC",
