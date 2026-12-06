@@ -580,11 +580,20 @@ function vehicleRow(v) {
 
 async function viewVehicles() {
     const q = $('#view').dataset.q ?? '';
-    const data = await api(`/vehicles?count=1${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+    const loc = $('#view').dataset.location ?? '';
+    // Cargar ubicaciones para el filtro
+    const locations = can('location.read') ? (await api('/locations').catch(() => ({ items: [] }))).items : [];
+    const locationOpts = locations.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (loc) params.set('location', loc);
+    if (params.toString()) params.set('count', '1');
+    const data = await api(`/vehicles?${params.toString()}`);
     $('#view').innerHTML = `
     <div class="card">
       <div class="search-bar">
         <input id="vehicle-search" placeholder="Buscar placa, VIN, marca o modelo…" value="${esc(q)}">
+        ${locationOpts ? `<select id="vehicle-location-filter"><option value="">Todas las ubicaciones</option>${locationOpts}</select>` : ''}
         ${can('vehicle.create') ? '<button class="primary" id="new-vehicle">+ Vehículo</button>' : ''}
       </div>
       ${data.items.length ? `
@@ -603,6 +612,10 @@ async function viewVehicles() {
           <label>VIN<input name="vin" maxlength="17"></label>
           <label>Odómetro (m)<input name="odometerCurrentM" type="number" min="0"></label>
           <label>Moneda<input name="currency" value="USD" maxlength="3"></label>
+          <label>Ubicación<select name="homeLocationId">
+            <option value="">—</option>
+            ${locationOpts}
+          </select></label>
           <label>Notas<input name="notes" maxlength="200"></label>
           <button class="primary">Guardar</button>
         </form>
@@ -611,6 +624,10 @@ async function viewVehicles() {
 
     $('#vehicle-search').addEventListener('change', (e) => {
         $('#view').dataset.q = e.target.value.trim();
+        route();
+    });
+    $('#vehicle-location-filter')?.addEventListener('change', (e) => {
+        $('#view').dataset.location = e.target.value;
         route();
     });
     $('#new-vehicle')?.addEventListener('click', () => { $('#vehicle-form-box').open = true; });

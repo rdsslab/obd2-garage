@@ -47,10 +47,12 @@ export function assertLinkPermission(store, ctx, ...kinds) {
  * Filtros de lista comunes: el vínculo se limita a su vehículo y un member
  * `customer` a los vehículos de su ficha. Si el cliente no tiene vehículos,
  * la lista queda vacía (`vehicleIds: []`) sin consultar de más.
+ * Soporta filtro por `locationId` (ubicación del taller).
  */
 export function vehicleListFilters(store, ctx, { limit, offset }) {
     const filters = { limit, offset };
     if (ctx.query.get('vehicle')) filters.vehicleId = ctx.query.get('vehicle');
+    if (ctx.query.get('location')) filters.locationId = ctx.query.get('location');
     if (ctx.query.get('from')) filters.from = ctx.query.get('from');
     if (ctx.query.get('to')) filters.to = ctx.query.get('to');
     if (isLink(ctx)) {

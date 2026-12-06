@@ -24,6 +24,7 @@ export function withBook(store, db) {
             clauses.push(`t.vehicle_id ${inClause(filters.vehicleIds)}`);
             values.push(...filters.vehicleIds.map(String));
         }
+        if (filters.locationId) { clauses.push('v.home_location_id = ?'); values.push(String(filters.locationId)); }
         if (filters.from) { clauses.push(`t.${orderColumn} >= ?`); values.push(String(filters.from)); }
         if (filters.to) { clauses.push(`t.${orderColumn} <= ?`); values.push(String(filters.to)); }
         const where = clauses.join(' AND ');
@@ -37,7 +38,9 @@ export function withBook(store, db) {
         const result = { items: rows.map(r => mapRow(r, { booleans })) };
         if (filters.count) {
             result.total = Number(db.prepare(
-                `SELECT COUNT(*) AS n FROM ${table} t WHERE ${where}`,
+                `SELECT COUNT(*) AS n FROM ${table} t
+                 JOIN vehicle v ON v.id = t.vehicle_id AND ${VEHICLE_OK.replace('deleted_at', 'v.deleted_at')}
+                 WHERE ${where}`,
             ).get(...values).n);
         }
         return result;

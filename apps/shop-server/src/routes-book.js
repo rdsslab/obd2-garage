@@ -48,6 +48,7 @@ export function registerBookRoutes(router, { store, db, audit }) {
         const { limit, offset } = pageParams(ctx.query);
         const filters = { limit, offset, count: ctx.query.get('count') === '1' };
         if (ctx.query.get('vehicle')) filters.vehicleId = ctx.query.get('vehicle');
+        if (ctx.query.get('location')) filters.locationId = ctx.query.get('location');
         if (ctx.query.get('from')) filters.from = ctx.query.get('from');
         if (ctx.query.get('to')) filters.to = ctx.query.get('to');
         if (ctx.role === 'customer') {

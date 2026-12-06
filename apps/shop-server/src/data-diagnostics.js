@@ -22,6 +22,7 @@ function filtersFor(table, orgId, filters, { order, extra = [] }) {
         clauses.push(`t.vehicle_id ${inClause(filters.vehicleIds)}`);
         values.push(...filters.vehicleIds.map(String));
     }
+    if (filters.locationId) { clauses.push('v.home_location_id = ?'); values.push(String(filters.locationId)); }
     for (const [column, value] of extra) {
         if (value != null) { clauses.push(`t.${column} = ?`); values.push(String(value)); }
     }

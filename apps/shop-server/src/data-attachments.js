@@ -22,6 +22,7 @@ function filtersFor(orgId, filters = {}) {
         clauses.push(`a.vehicle_id ${inClause(filters.vehicleIds)}`);
         values.push(...filters.vehicleIds.map(String));
     }
+    if (filters.locationId) { clauses.push('v.home_location_id = ?'); values.push(String(filters.locationId)); }
     if (filters.entity) { clauses.push('a.entity = ?'); values.push(String(filters.entity)); }
     if (filters.entityId) { clauses.push('a.entity_id = ?'); values.push(String(filters.entityId)); }
     if (filters.kind) { clauses.push('a.kind = ?'); values.push(String(filters.kind)); }
