@@ -29,6 +29,7 @@ import { registerSyncRoutes } from './routes-sync.js';
 import { registerLinkRoutes } from './routes-links.js';
 import { registerDiagnosticsRoutes } from './routes-diagnostics.js';
 import { registerAttachmentRoutes } from './routes-attachments.js';
+import { registerReminderRoutes } from './routes-reminders.js';
 
 /** Versión del paquete para /health y el panel de conexión. */
 const PACKAGE_VERSION = JSON.parse(
@@ -772,6 +773,7 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
 
     registerDiagnosticsRoutes(router, { store, db, audit });
     registerAttachmentRoutes(router, { store, db, audit });
+    registerReminderRoutes(router, { store, db, audit });
 
     return { handle, store, config, jwtKey, router };
 }

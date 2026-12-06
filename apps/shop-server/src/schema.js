@@ -10,7 +10,7 @@
  * guarda qué versión tiene la base.
  */
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /**
  * Catálogos globales (org_id NULL) con UUID fijos: idempotentes y estables
@@ -469,6 +469,30 @@ export const MIGRATIONS = [
             `CREATE INDEX IF NOT EXISTS idx_attachment_vehicle ON attachment (org_id, vehicle_id, created_at)`,
             `CREATE INDEX IF NOT EXISTS idx_attachment_entity ON attachment (entity, entity_id)`,
             `CREATE INDEX IF NOT EXISTS idx_attachment_sha ON attachment (org_id, sha256)`,
+        ],
+    },
+    {
+        version: 7,
+        statements: [
+            // Recordatorios de mantenimiento (docs §4.8): próximos servicios
+            // por kilómetro o fecha, con canal de notificación y estado.
+            `CREATE TABLE IF NOT EXISTS reminder (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                vehicle_id TEXT NOT NULL REFERENCES vehicle(id),
+                kind TEXT NOT NULL DEFAULT 'maintenance',
+                due_at TEXT,
+                due_m INTEGER,
+                channel TEXT NOT NULL DEFAULT 'in_app',
+                status TEXT NOT NULL DEFAULT 'pending',
+                sent_at TEXT,
+                acknowledged_at TEXT,
+                created_by TEXT REFERENCES app_user(id),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_reminder_vehicle ON reminder (org_id, vehicle_id, due_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_reminder_status ON reminder (org_id, status, due_at)`,
         ],
     },
 ];

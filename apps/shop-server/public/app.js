@@ -1021,10 +1021,12 @@ function bindPairing(vehicleId) {
 }
 
 async function viewVehicle(id) {
-    let vehicle, metrics, timeline;
+    let vehicle, metrics, timeline, costReport;
     try {
-        [{ vehicle }, { metrics }] = await Promise.all([
-            api(`/vehicles/${id}`), api(`/vehicles/${id}/metrics`),
+        [{ vehicle }, { metrics }, { report: costReport }] = await Promise.all([
+            api(`/vehicles/${id}`),
+            api(`/vehicles/${id}/metrics`),
+            api(`/vehicles/${id}/cost-report?group=month`),
         ]);
         timeline = (await api(`/vehicles/${id}/timeline?limit=50`)).items;
     } catch (err) {
@@ -1042,6 +1044,22 @@ async function viewVehicle(id) {
 
     const totals = metrics.totals.map(t => metricCard(
         `Total ${t.currency}`, fmtMoney(t.totalCents, t.currency))).join('');
+
+    const costReportHtml = costReport?.periods?.length ? `
+    <div class="card">
+      <h2>Costos por mes</h2>
+      <table>
+        <thead><tr><th>Mes</th><th class="num">Combustible</th><th class="num">Gastos</th><th class="num">Mantenimiento</th><th class="num">Total</th></tr></thead>
+        <tbody>${costReport.periods.map(p => `
+          <tr>
+            <td>${esc(p.period)}</td>
+            <td class="num">${p.fuel ? fmtMoney(p.fuel, p.currency) : '—'}</td>
+            <td class="num">${p.expense ? fmtMoney(p.expense, p.currency) : '—'}</td>
+            <td class="num">${p.maintenance ? fmtMoney(p.maintenance, p.currency) : '—'}</td>
+            <td class="num"><strong>${fmtMoney(p.total, p.currency)}</strong></td>
+          </tr>`).join('')}</tbody>
+      </table>
+    </div>` : '';
 
     const [linksData, dtc, anomalies, recordings, attachments] = await Promise.all([
         api(`/vehicle-links?vehicle=${id}`).catch(() => ({ items: [] })),
@@ -1066,6 +1084,7 @@ async function viewVehicle(id) {
       ${can('vehicle.archive') && vehicle.status !== 'archived'
         ? `<button class="ghost small" id="archive-vehicle" style="margin-top:12px">Archivar vehículo</button>` : ''}
     </div>
+    ${costReportHtml}
     <div class="card">
       <h2>Línea de tiempo</h2>
       ${timelineTable(timeline)}

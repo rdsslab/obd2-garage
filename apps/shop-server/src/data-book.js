@@ -400,4 +400,74 @@ export function withBook(store, db) {
             upcoming,
         };
     };
+
+    // Cost report grouped by period (month/year)
+    store.vehicleCostReport = (orgId, vehicleId, { group = 'month', from = null, to = null } = {}) => {
+        const vehicle = store.getVehicle(orgId, vehicleId);
+        if (!vehicle) return null;
+
+        const dateFilter = [];
+        const params = [orgId, vehicleId];
+        if (from) { dateFilter.push(`date(?) <= date(COALESCE(filled_at, incurred_at, performed_at))`); params.push(from.toISOString().slice(0, 10)); }
+        if (to) { dateFilter.push(`date(COALESCE(filled_at, incurred_at, performed_at)) <= date(?)`); params.push(to.toISOString().slice(0, 10)); }
+        const whereDate = dateFilter.length ? `AND ${dateFilter.join(' AND ')}` : '';
+
+        const periodExpr = group === 'year' ? `strftime('%Y', COALESCE(filled_at, incurred_at, performed_at))`
+            : `strftime('%Y-%m', COALESCE(filled_at, incurred_at, performed_at))`;
+
+        // Fuel
+        const fuel = db.prepare(`
+            SELECT ${periodExpr} AS period, currency,
+                   SUM(total_cents) AS total_cents,
+                   SUM(volume_ml) AS volume_ml,
+                   COUNT(*) AS count
+            FROM fuel_entry
+            WHERE org_id = ? AND vehicle_id = ? AND deleted_at IS NULL ${whereDate}
+            GROUP BY period, currency
+        `).all(...params);
+
+        // Expenses
+        const expenses = db.prepare(`
+            SELECT ${periodExpr} AS period, currency,
+                   SUM(amount_cents) AS total_cents,
+                   COUNT(*) AS count
+            FROM expense
+            WHERE org_id = ? AND vehicle_id = ? AND deleted_at IS NULL ${whereDate}
+            GROUP BY period, currency
+        `).all(...params);
+
+        // Maintenance records
+        const maintenance = db.prepare(`
+            SELECT ${periodExpr} AS period, currency,
+                   SUM(total_cents) AS total_cents,
+                   COUNT(*) AS count
+            FROM maintenance_record
+            WHERE org_id = ? AND vehicle_id = ? AND deleted_at IS NULL ${whereDate}
+            GROUP BY period, currency
+        `).all(...params);
+
+        // Merge by period + currency
+        const byPeriod = new Map();
+        const add = (rows, type) => {
+            for (const r of rows) {
+                const key = `${r.period}|${r.currency ?? '—'}`;
+                const entry = byPeriod.get(key) || { period: r.period, currency: r.currency ?? '—', fuel: 0, expense: 0, maintenance: 0, fuelCount: 0, expenseCount: 0, maintenanceCount: 0 };
+                entry[`${type}Count`] = Number(r.count);
+                entry[type] = Number(r.total_cents);
+                if (type === 'fuel') entry.volumeMl = Number(r.volume_ml ?? 0);
+                byPeriod.set(key, entry);
+            }
+        };
+        add(fuel, 'fuel');
+        add(expenses, 'expense');
+        add(maintenance, 'maintenance');
+
+        // Sort periods
+        const periods = [...byPeriod.values()].sort((a, b) => (a.period > b.period ? 1 : -1));
+        for (const p of periods) {
+            p.total = (p.fuel || 0) + (p.expense || 0) + (p.maintenance || 0);
+        }
+
+        return { vehicleId, group, from: from?.toISOString().slice(0, 10) ?? null, to: to?.toISOString().slice(0, 10) ?? null, periods };
+    };
 }

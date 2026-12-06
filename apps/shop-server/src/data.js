@@ -16,6 +16,7 @@ import { withSync } from './data-sync.js';
 import { withLinks } from './data-links.js';
 import { withDiagnostics } from './data-diagnostics.js';
 import { withAttachments } from './data-attachments.js';
+import { withReminders } from './data-reminders.js';
 
 export function createStore(db) {
     const store = {};
@@ -397,6 +398,7 @@ export function createStore(db) {
     withLinks(store, db);
     withDiagnostics(store, db);
     withAttachments(store, db);
+    withReminders(store, db);
 
     store.db = db;
     return store;

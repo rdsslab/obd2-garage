@@ -359,4 +359,14 @@ export function registerBookRoutes(router, { store, db, audit }) {
         });
         return { metrics };
     });
+
+    // Cost report by period (month/year) - docs §8.8
+    router.add('GET', '/vehicles/:id/cost-report', { scope: 'org', capability: 'vehicle.read' }, (ctx) => {
+        const vehicle = readableVehicle(ctx, ctx.params.id);
+        const group = ctx.query.get('group') || 'month'; // 'month' | 'year'
+        const from = ctx.query.get('from') ? new Date(ctx.query.get('from')) : null;
+        const to = ctx.query.get('to') ? new Date(ctx.query.get('to')) : null;
+        const report = store.vehicleCostReport(ctx.orgId, vehicle.id, { group, from, to });
+        return { report };
+    });
 }
