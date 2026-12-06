@@ -239,6 +239,7 @@ export const MAINTENANCE_RECORD_CREATE = Object.freeze({
     vendor: { type: 'string', label: 'El proveedor', max: 120, nullable: true },
     notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
     attachmentId: { type: 'uuid', label: 'El adjunto', nullable: true },
+    part_number: { type: 'string', label: 'El número de parte', max: 60, nullable: true },
 });
 
 export const MAINTENANCE_RECORD_UPDATE = Object.freeze({
@@ -253,4 +254,5 @@ export const MAINTENANCE_RECORD_UPDATE = Object.freeze({
     vendor: { type: 'string', label: 'El proveedor', max: 120, nullable: true },
     notes: { type: 'string', label: 'Las notas', max: 4000, nullable: true },
     attachmentId: { type: 'uuid', label: 'El adjunto', nullable: true },
+    part_number: { type: 'string', label: 'El número de parte', max: 60, nullable: true },
 });

@@ -296,8 +296,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         refresh();
         toast(t('fuel.profileDeleted'));
     });
-    $('fuelEditProfile')?.addEventListener('click', () => {
-        document.querySelector('.tabs button[data-tab="profile"]')?.click();
+    $('profileSwitchProfile')?.addEventListener('click', () => {
         fillProfileForm(profile());
     });
 
@@ -640,6 +639,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         $('maintTotal').value = '';
         $('maintAlert').checked = false;
         $('maintNotes').value = '';
+        $('maintPartNumber').value = '';
         setHidden('maintCancel', true);
         $('maintForm')?.classList.remove('edited');
     }
@@ -670,7 +670,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             const cost = maintenanceCost(e);
             return `<article class="fuel-item${editingMaint === e.id ? ' edited' : ''}">
               <div class="info"><strong>${esc(when(e))} · ${esc(maintTypeLabel(e.type))}</strong>
-                <small>${esc(fmtDistance(e.km, 0))}${interval.length ? ` · ${esc(interval.join(' · '))}` : ''}${due.length ? ` · ${esc(due.join(' · '))}` : ''}${cost != null ? ` · ${esc(money(cost))}` : ''}</small>
+                <small>${esc(fmtDistance(e.km, 0))}${interval.length ? ` · ${esc(interval.join(' · '))}` : ''}${due.length ? ` · ${esc(due.join(' · '))}` : ''}${cost != null ? ` · ${esc(money(cost))}` : ''}${e.partNumber ? ` · ${esc(t('maint.partNumber'))}: ${esc(e.partNumber)}` : ''}</small>
                 ${detail.length ? `<small>${esc(detail.join(' · '))}</small>` : ''}
                 ${e.notes ? `<small>${esc(e.notes)}</small>` : ''}</div>
               <span class="maint-badge ${badgeCls}">${esc(badgeText)}</span>
@@ -752,6 +752,10 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             const value = $(id)?.value;
             return value === '' || value == null ? null : toNumber(value);
         };
+        const textOrNull = (id) => {
+            const value = $(id)?.value;
+            return value === '' || value == null ? null : value.trim();
+        };
         const existing = editingMaint ? (store.read().maintenance || []).find(e => e.id === editingMaint) : null;
         const data = {
             id: editingMaint || newId('mnt'),
@@ -768,6 +772,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             totalCost: moneyOrNull('maintTotal'),
             alertEnabled,
             notes: $('maintNotes').value.trim(),
+            partNumber: textOrNull('maintPartNumber'),
         };
         try {
             store.saveMaintenance(data);
@@ -796,6 +801,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             $('maintTotal').value = entry.totalCost ?? '';
             $('maintAlert').checked = !!entry.alertEnabled;
             $('maintNotes').value = entry.notes || '';
+            $('maintPartNumber').value = entry.partNumber || '';
             setHidden('maintCancel', false);
             $('maintForm')?.classList.add('edited');
             renderMaint();
@@ -810,23 +816,25 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     // ── Catálogos editables ──────────────────────────────────
     function renderCatalogs() {
         const fuelBox = $('fuelTypeList');
-        if (fuelBox) {
-            fuelBox.innerHTML = store.fuelTypes().map(item => `
-                <article class="catalog-item${item.active ? '' : ' inactive'}">
-                  <div class="info"><strong>${esc(fuelTypeLabel(item.code))}</strong><small>${esc(item.code)}</small></div>
-                  <label class="switch"><input type="checkbox" data-toggle-fuel-type="${esc(item.code)}"${item.active ? ' checked' : ''}><span>${esc(t('catalogs.active'))}</span></label>
-                  <button type="button" class="btn ghost" data-edit-fuel-type="${esc(item.code)}">${esc(t('common.edit'))}</button>
-                </article>`).join('');
-        }
+        const fuelBox2 = $('fuelTypeList2');
         const maintBox = $('maintTypeList');
-        if (maintBox) {
-            maintBox.innerHTML = store.maintenanceTypes().map(item => `
-                <article class="catalog-item${item.active ? '' : ' inactive'}">
-                  <div class="info"><strong>${esc(maintTypeLabel(item.code))}</strong><small>${esc(categoryLabel(item.category))}</small></div>
-                  <label class="switch"><input type="checkbox" data-toggle-maint-type="${esc(item.code)}"${item.active ? ' checked' : ''}><span>${esc(t('catalogs.active'))}</span></label>
-                  <button type="button" class="btn ghost" data-edit-maint-type="${esc(item.code)}">${esc(t('common.edit'))}</button>
-                </article>`).join('');
-        }
+        const maintBox2 = $('maintTypeList2');
+        const html = store.fuelTypes().map(item => `
+            <article class="catalog-item${item.active ? '' : ' inactive'}">
+              <div class="info"><strong>${esc(fuelTypeLabel(item.code))}</strong><small>${esc(item.code)}</small></div>
+              <label class="switch"><input type="checkbox" data-toggle-fuel-type="${esc(item.code)}"${item.active ? ' checked' : ''}><span>${esc(t('catalogs.active'))}</span></label>
+              <button type="button" class="btn ghost" data-edit-fuel-type="${esc(item.code)}">${esc(t('common.edit'))}</button>
+            </article>`).join('');
+        if (fuelBox) fuelBox.innerHTML = html;
+        if (fuelBox2) fuelBox2.innerHTML = html;
+        const html2 = store.maintenanceTypes().map(item => `
+            <article class="catalog-item${item.active ? '' : ' inactive'}">
+              <div class="info"><strong>${esc(maintTypeLabel(item.code))}</strong><small>${esc(categoryLabel(item.category))}</small></div>
+              <label class="switch"><input type="checkbox" data-toggle-maint-type="${esc(item.code)}"${item.active ? ' checked' : ''}><span>${esc(t('catalogs.active'))}</span></label>
+              <button type="button" class="btn ghost" data-edit-maint-type="${esc(item.code)}">${esc(t('common.edit'))}</button>
+            </article>`).join('');
+        if (maintBox) maintBox.innerHTML = html2;
+        if (maintBox2) maintBox2.innerHTML = html2;
     }
 
     $('fuelTypeForm')?.addEventListener('submit', (ev) => {
@@ -908,6 +916,88 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         $('maintTypeCategory').value = item.category;
         setHidden('maintTypeCancel', false);
         $('maintTypeName').focus();
+    });
+
+    // ── Catálogos en Ajustes (duplicados) ──────────────────────
+    $('fuelTypeForm2')?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const name = $('fuelTypeName2').value.trim();
+        if (!name) { toast(t('catalogs.nameRequired')); return; }
+        try {
+            store.saveFuelType({ code: editingFuelType, name, customName: !!editingFuelType });
+            editingFuelType = null;
+            $('fuelTypeName2').value = '';
+            setHidden('fuelTypeCancel2', true);
+            refresh();
+            toast(t('common.saved'));
+        } catch (err) { toast(err.message); }
+    });
+    $('fuelTypeCancel2')?.addEventListener('click', () => {
+        editingFuelType = null;
+        $('fuelTypeName2').value = '';
+        setHidden('fuelTypeCancel2', true);
+    });
+    $('fuelTypeList2')?.addEventListener('change', (e) => {
+        const code = e.target.dataset.toggleFuelType;
+        if (!code) return;
+        if (profile()?.fuelType === code && !e.target.checked) {
+            e.target.checked = true;
+            toast(t('catalogs.inUse'));
+            return;
+        }
+        store.setFuelTypeActive(code, e.target.checked);
+        refresh();
+    });
+    $('fuelTypeList2')?.addEventListener('click', (e) => {
+        const button = e.target.closest('[data-edit-fuel-type]');
+        if (!button) return;
+        const item = store.fuelType(button.dataset.editFuelType);
+        if (!item) return;
+        editingFuelType = item.code;
+        $('fuelTypeName2').value = item.name;
+        setHidden('fuelTypeCancel2', false);
+        $('fuelTypeName2').focus();
+    });
+
+    $('maintTypeForm2')?.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const name = $('maintTypeName2').value.trim();
+        if (!name) { toast(t('catalogs.nameRequired')); return; }
+        try {
+            store.saveMaintenanceType({
+                code: editingMaintType,
+                name,
+                category: $('maintTypeCategory2').value,
+                customName: !!editingMaintType,
+            });
+            editingMaintType = null;
+            $('maintTypeName2').value = '';
+            setHidden('maintTypeCancel2', true);
+            refresh();
+            toast(t('common.saved'));
+        } catch (err) { toast(err.message); }
+    });
+    $('maintTypeCancel2')?.addEventListener('click', () => {
+        editingMaintType = null;
+        $('maintTypeName2').value = '';
+        setHidden('maintTypeCancel2', true);
+    });
+    $('maintTypeList2')?.addEventListener('change', (e) => {
+        const code = e.target.dataset.toggleMaintType;
+        if (!code) return;
+        store.setMaintenanceTypeActive(code, e.target.checked);
+        refresh();
+    });
+    $('maintTypeList2')?.addEventListener('click', (e) => {
+        const button = e.target.closest('[data-edit-maint-type]');
+        if (!button) return;
+        const item = store.maintenanceType(button.dataset.editMaintType);
+        if (!item) return;
+        editingMaintType = item.code;
+        $('maintTypeName2').value = item.name;
+        $('maintTypeCategory2').value = item.category;
+        setHidden('maintTypeCancel2', false);
+        $('maintTypeName2').focus();
     });
 
     // ── Métricas, gauge y gráfica histórica ──────────────────

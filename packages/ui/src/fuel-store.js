@@ -241,6 +241,7 @@ const normalizeMaintenance = (e = {}) => {
     const manualTotal = moneyOrNull(e.totalCost);
     const computedTotal = laborCost != null || partsCost != null
         ? round((laborCost || 0) + (partsCost || 0), 2) : null;
+    const partNumber = text(e.partNumber, 60) || text(e.part_number, 60) || null;
     return {
         ...normalizeEntry(e),
         type: text(e.type, 40) || 'other',
@@ -250,6 +251,7 @@ const normalizeMaintenance = (e = {}) => {
         partsCost,
         totalCost: manualTotal ?? computedTotal,
         alertEnabled: !!e.alertEnabled,
+        partNumber,
     };
 };
 

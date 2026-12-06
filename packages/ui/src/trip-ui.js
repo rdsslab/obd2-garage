@@ -425,7 +425,18 @@ export function startTrips(client, {
         if (rec) $('tripStatus').insertAdjacentHTML('afterbegin', '<span class="rec-dot"></span>');
         const lr = $('liveRec');
         lr.classList.toggle('rec', rec);
-        lr.textContent = rec ? t('live.recording', { n: st.samples ?? 0 }) : t('live.record');
+        if (rec) {
+            lr.textContent = t('live.stopRecord');
+            lr.title = t('live.openRecordTab');
+            lr.onclick = () => {
+                document.querySelector('.tabs button[data-tab="rec"]')?.click();
+                toggle();
+            };
+        } else {
+            lr.title = '';
+            lr.textContent = t('live.record');
+            lr.onclick = toggle;
+        }
         clearInterval(tick);
         if (rec) tick = setInterval(() => render(backend.status), 1000);
         alerts?.setAwake?.('trip', () => !!backend.status?.recording);

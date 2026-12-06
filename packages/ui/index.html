@@ -240,33 +240,37 @@
         </div>
       </div>
       <div class="card">
-        <h2 data-i18n="catalogs.title">Catálogos</h2>
-        <p class="hint" data-i18n="catalogs.hint">Los catálogos son tuyos: puedes añadir, renombrar y desactivar tipos. Desactivar un tipo no borra los registros que ya lo usan.</p>
-        <div class="catalog-grid">
-          <div class="catalog-column">
-            <h3 data-i18n="catalogs.fuelTypes">Combustibles</h3>
-            <div id="fuelTypeList" class="catalog-list"></div>
-            <form id="fuelTypeForm" class="catalog-add row">
-              <input id="fuelTypeName" type="text" maxlength="60" required data-i18n-placeholder="catalogs.newFuel">
-              <button type="submit" class="btn primary" data-i18n="common.save">Guardar</button>
-              <button type="button" id="fuelTypeCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
-            </form>
-          </div>
-          <div class="catalog-column">
-            <h3 data-i18n="catalogs.maintenanceTypes">Mantenimientos</h3>
-            <div id="maintTypeList" class="catalog-list"></div>
-            <form id="maintTypeForm" class="catalog-add row">
-              <input id="maintTypeName" type="text" maxlength="60" required data-i18n-placeholder="catalogs.newMaintenance">
-              <select id="maintTypeCategory">
-                <option value="preventive" data-i18n="maint.category.preventive">Preventivo</option>
-                <option value="corrective" data-i18n="maint.category.corrective">Correctivo</option>
-                <option value="routine" data-i18n="maint.category.routine">Rutina</option>
-              </select>
-              <button type="submit" class="btn primary" data-i18n="common.save">Guardar</button>
-              <button type="button" id="maintTypeCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
-            </form>
-          </div>
+        <div class="row between">
+          <h2 data-i18n="settings.changeVehicle">Cambiar vehículo</h2>
+          <button type="button" id="profileSwitchProfile" class="btn ghost" data-i18n="profile.editVehicle">Editar vehículo</button>
         </div>
+        <p class="hint" data-i18n="profile.initialHint"> Obligatorio: alias, tipo de combustible, capacidad del tanque y kilometraje inicial. El kilometraje inicial no se puede cambiar después.</p>
+        <form id="profileForm" class="settings-grid">
+          <label class="field"><span data-i18n="fuel.name">Nombre / alias</span>
+            <input id="pfName" type="text" maxlength="60" required></label>
+          <label class="field"><span data-i18n="fuel.fuelType">Tipo de combustible</span>
+            <select id="pfFuelType" required></select></label>
+          <label class="field"><span data-i18n="fuel.tank">Capacidad del tanque</span> <span id="pfTankUnit" class="muted"></span>
+            <input id="pfTank" type="number" min="0.1" step="0.1" inputmode="decimal" required></label>
+          <label class="field"><span data-i18n="fuel.initialKm">Kilometraje inicial</span> <span id="pfInitialKmUnit" class="muted"></span>
+            <input id="pfInitialKm" type="number" min="0" step="1" inputmode="numeric" required></label>
+          <label class="field"><span data-i18n="fuel.brand">Marca (opcional)</span>
+            <input id="pfBrand" type="text" maxlength="60"></label>
+          <label class="field"><span data-i18n="fuel.model">Modelo (opcional)</span>
+            <input id="pfModel" type="text" maxlength="60"></label>
+          <label class="field"><span data-i18n="fuel.year">Año (opcional)</span>
+            <input id="pfYear" type="text" maxlength="8"></label>
+          <label class="field"><span data-i18n="fuel.plate">Placa (opcional)</span>
+            <input id="pfPlate" type="text" maxlength="20"></label>
+          <label class="field span-2"><span data-i18n="common.notes">Notas</span>
+            <input id="pfNotes" type="text" maxlength="160"></label>
+          <div class="row actions span-2">
+            <button type="submit" id="pfSave" class="btn primary" data-i18n="fuel.saveProfile">Guardar perfil</button>
+            <button type="button" id="pfNew" class="btn ghost" data-i18n="profile.newVehicle">Nuevo vehículo</button>
+            <button type="button" id="pfDelete" class="btn ghost danger-text" hidden data-i18n="fuel.deleteProfile">Eliminar perfil</button>
+            <button type="button" id="pfCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
+          </div>
+        </form>
       </div>
     </section>
 
@@ -279,8 +283,6 @@
         <label class="field" style="margin:0"><span data-i18n="fuel.currency">Moneda (símbolo o código)</span>
           <input id="fuelCurrency" type="text" maxlength="12" style="width:110px"></label>
         <span id="fuelProfileInfo" class="muted"></span>
-        <span class="spacer"></span>
-        <button type="button" id="fuelEditProfile" class="btn ghost" data-i18n="profile.editVehicle">Editar vehículo</button>
       </div>
       <div class="card fuel-entry-card">
         <div class="row between">
@@ -395,6 +397,8 @@
             <input id="maintLabor" type="number" min="0" step="0.01" inputmode="decimal"></label>
           <label class="field"><span data-i18n="maint.partsCost">Repuestos</span> <span class="muted" id="maintCostUnit2"></span>
             <input id="maintParts" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label class="field"><span data-i18n="maint.partNumber">Número de parte</span>
+            <input id="maintPartNumber" type="text" maxlength="60" data-i18n-placeholder="maint.partNumberHint"></label>
           <label class="field"><span data-i18n="maint.totalCost">Total (opcional)</span> <span class="muted" id="maintCostUnit3"></span>
             <input id="maintTotal" type="number" min="0" step="0.01" inputmode="decimal">
             <small class="muted" data-i18n="maint.totalHint">Si lo dejas vacío se usa mano de obra + repuestos.</small></label>
@@ -584,6 +588,36 @@
           <dt data-i18n="cfg.calPoints">Puntos</dt><dd id="calCount">—</dd>
           <dt data-i18n="cfg.calFit">Ajuste actual</dt><dd id="calFit">—</dd>
         </dl>
+      </div>
+
+      <div class="card">
+        <h2 data-i18n="settings.catalogsTitle">Catálogos</h2>
+        <p class="hint" data-i18n="settings.catalogsHint">Los catálogos son tuyos: puedes añadir, renombrar y desactivar tipos. Desactivar un tipo no borra los registros que ya lo usan.</p>
+        <div class="catalog-grid">
+          <div class="catalog-column">
+            <h3 data-i18n="catalogs.fuelTypes">Combustibles</h3>
+            <div id="fuelTypeList2" class="catalog-list"></div>
+            <form id="fuelTypeForm2" class="catalog-add row">
+              <input id="fuelTypeName2" type="text" maxlength="60" required data-i18n-placeholder="catalogs.newFuel">
+              <button type="submit" class="btn primary" data-i18n="common.save">Guardar</button>
+              <button type="button" id="fuelTypeCancel2" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
+            </form>
+          </div>
+          <div class="catalog-column">
+            <h3 data-i18n="catalogs.maintenanceTypes">Mantenimientos</h3>
+            <div id="maintTypeList2" class="catalog-list"></div>
+            <form id="maintTypeForm2" class="catalog-add row">
+              <input id="maintTypeName2" type="text" maxlength="60" required data-i18n-placeholder="catalogs.newMaintenance">
+              <select id="maintTypeCategory2">
+                <option value="preventive" data-i18n="maint.category.preventive">Preventivo</option>
+                <option value="corrective" data-i18n="maint.category.corrective">Correctivo</option>
+                <option value="routine" data-i18n="maint.category.routine">Rutina</option>
+              </select>
+              <button type="submit" class="btn primary" data-i18n="common.save">Guardar</button>
+              <button type="button" id="maintTypeCancel2" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
+            </form>
+          </div>
+        </div>
       </div>
     </section>
 

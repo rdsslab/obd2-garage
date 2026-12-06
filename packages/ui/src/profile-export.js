@@ -248,6 +248,7 @@ function renderHtml(data) {
             status,
             money(maintenanceCost(e)),
             e.alertEnabled ? t('common.yes') : t('common.no'),
+            e.partNumber || '—',
             e.notes || '—',
         ];
     });
@@ -294,7 +295,7 @@ ${section(label('fuel.metricsTitle'), table([label('export.field'), label('expor
 ${section(label('profile.manualList'), table([label('common.date'), label('common.km'), label('common.notes')], kmRows))}
 ${section(label('fuel.list'), table([label('common.date'), label('common.km'), label('fuel.gallons'), label('fuel.totalPaid'), label('fuel.priceGal'), label('fuel.levelAfter'), label('fuel.fuelType'), label('common.notes')], fuelRows))}
 ${section(label('expense.title'), table([label('common.date'), label('expense.category'), label('expense.amount'), label('expense.vendor'), label('common.notes')], expenseRows))}
-${section(label('maint.title'), table([label('common.date'), label('maint.type'), label('common.km'), label('maint.interval'), label('maint.months'), label('maint.dueKm'), label('maint.dueAt'), label('maint.status'), label('maint.totalCost'), label('maint.alert'), label('common.notes')], maintRows))}
+${section(label('maint.title'), table([label('common.date'), label('maint.type'), label('common.km'), label('maint.interval'), label('maint.months'), label('maint.dueKm'), label('maint.dueAt'), label('maint.status'), label('maint.totalCost'), label('maint.alert'), label('maint.partNumber'), label('common.notes')], maintRows))}
 ${section(label('export.dtcs'), data.dtcHistory.length ? data.dtcHistory.map(dtcTable).join('') : `<p class="empty">${esc(t('export.noData'))}</p>`)}
 ${section(label('export.anomalies'), table([label('common.date'), label('anomaly.rule'), label('anomaly.severity'), label('export.value'), label('anomaly.message')], anomalyRows))}
 ${section(label('export.ecu'), ecu ? `<p class="muted">${esc(new Date(ecu.createdAt).toLocaleString())}${ecu.profile?.name ? ` · ${esc(ecu.profile.name)} — ${esc(ecu.profile.vehicle)}` : ''}</p>${table([label('export.field'), label('export.value'), 'HEX'], ecuRows)}` : `<p class="empty">${esc(t('export.noData'))}</p>`)}

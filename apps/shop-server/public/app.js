@@ -1226,6 +1226,7 @@ const planAndRecordForms = (vehicleId) => `
       </select></label>
       <label>Mano de obra<input type="number" step="0.01" name="labor"></label>
       <label>Repuestos<input type="number" step="0.01" name="parts"></label>
+      <label>Número de parte<input name="part_number" maxlength="60" placeholder="Referencia del repuesto"></label>
       <label>Total<input type="number" step="0.01" name="total" required></label>
       <label>Proveedor<input name="vendor" maxlength="120"></label>
       <label>Factura/foto<input type="file" name="attachment" accept="image/*,application/pdf"></label>
@@ -1387,6 +1388,7 @@ function bindPlanAndRecordForms(vehicleId) {
             partsCents: parts,
             totalCents: Math.round(Number(f.get('total')) * 100),
             vendor: f.get('vendor') || null,
+            part_number: f.get('part_number')?.trim() || null,
         };
         try {
             const res = await api('/maintenance-records', {
