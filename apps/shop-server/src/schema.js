@@ -10,7 +10,7 @@
  * guarda qué versión tiene la base.
  */
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /**
  * Catálogos globales (org_id NULL) con UUID fijos: idempotentes y estables
@@ -519,6 +519,64 @@ export const MIGRATIONS = [
             )`,
             `CREATE INDEX IF NOT EXISTS idx_notification_status ON notification (status, next_attempt_at)`,
             `CREATE INDEX IF NOT EXISTS idx_notification_org ON notification (org_id, status)`,
+        ],
+    },
+    {
+        version: 9,
+        statements: [
+            // Planes de suscripción (docs §4.9): catálogo de planes con límites.
+            // limits_json: { vehicles: 10, users: 5, locations: 2, storage_gb: 1, emails_per_month: 200 }
+            `CREATE TABLE IF NOT EXISTS plan (
+                code TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                limits_json TEXT NOT NULL,
+                price_cents INTEGER NOT NULL DEFAULT 0,
+                currency TEXT NOT NULL DEFAULT 'USD',
+                active INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )`,
+
+            // Suscripción de la organización a un plan.
+            `CREATE TABLE IF NOT EXISTS subscription (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                plan_code TEXT NOT NULL REFERENCES plan(code),
+                status TEXT NOT NULL DEFAULT 'trial', -- trial, active, past_due, cancelled
+                provider TEXT, -- 'stripe', 'local', 'manual'
+                provider_ref TEXT, -- subscription id en el proveedor
+                trial_ends_at TEXT,
+                current_period_start TEXT,
+                current_period_end TEXT,
+                cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_subscription_org ON subscription (org_id, status)`,
+
+            // Contadores de uso por período (mensual) para límites del plan.
+            `CREATE TABLE IF NOT EXISTS usage_counter (
+                id TEXT PRIMARY KEY,
+                org_id TEXT NOT NULL REFERENCES organization(id),
+                period_start TEXT NOT NULL, -- YYYY-MM-01
+                period_end TEXT NOT NULL,   -- YYYY-MM-31
+                vehicles INTEGER NOT NULL DEFAULT 0,
+                users INTEGER NOT NULL DEFAULT 0,
+                locations INTEGER NOT NULL DEFAULT 0,
+                storage_bytes INTEGER NOT NULL DEFAULT 0,
+                emails_sent INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL,
+                UNIQUE (org_id, period_start)
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_usage_org_period ON usage_counter (org_id, period_start)`,
+
+            // Planes precargados (idempotentes).
+            `INSERT OR IGNORE INTO plan (code, name, limits_json, price_cents, currency, active, created_at, updated_at) VALUES
+                ('free', 'Gratuito', '{"vehicles": 3, "users": 1, "locations": 1, "storage_gb": 0.5, "emails_per_month": 50}', 0, 'USD', 1, '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z'),
+                ('starter', 'Starter', '{"vehicles": 25, "users": 3, "locations": 2, "storage_gb": 2, "emails_per_month": 200}', 1900, 'USD', 1, '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z'),
+                ('pro', 'Professional', '{"vehicles": 100, "users": 10, "locations": 5, "storage_gb": 10, "emails_per_month": 1000}', 4900, 'USD', 1, '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z'),
+                ('business', 'Business', '{"vehicles": 500, "users": 25, "locations": 10, "storage_gb": 50, "emails_per_month": 5000}', 14900, 'USD', 1, '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z'),
+                ('enterprise', 'Enterprise', '{"vehicles": 2000, "users": 100, "locations": 50, "storage_gb": 200, "emails_per_month": 20000}', 49900, 'USD', 1, '2024-01-01T00:00:00Z', '2024-01-01T00:00:00Z')`,
         ],
     },
 ];

@@ -31,6 +31,7 @@ import { registerDiagnosticsRoutes } from './routes-diagnostics.js';
 import { registerAttachmentRoutes } from './routes-attachments.js';
 import { registerReminderRoutes } from './routes-reminders.js';
 import { registerNotificationRoutes } from './routes-notifications.js';
+import { registerBillingRoutes } from './routes-billing.js';
 
 /** Versión del paquete para /health y el panel de conexión. */
 const PACKAGE_VERSION = JSON.parse(
@@ -805,6 +806,7 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
     registerAttachmentRoutes(router, { store, db, audit });
     registerReminderRoutes(router, { store, db, audit });
     registerNotificationRoutes(router, { store, db, audit, config });
+    registerBillingRoutes(router, { store, db, audit, config });
 
     return { handle, store, config, jwtKey, router };
 }

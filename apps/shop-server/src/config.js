@@ -50,6 +50,11 @@ export function loadConfig(env = process.env) {
         } : null,
         // URL base para enlaces en correos (producción: dominio real)
         appBaseUrl: env.APP_BASE_URL ?? null,
+        // Stripe (opcional)
+        stripe: env.STRIPE_SECRET_KEY ? {
+            secretKey: env.STRIPE_SECRET_KEY,
+            webhookSecret: env.STRIPE_WEBHOOK_SECRET ?? null,
+        } : null,
     };
 
     if (isProd && !config.jwtKey) {
