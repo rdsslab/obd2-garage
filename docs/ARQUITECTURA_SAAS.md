@@ -630,8 +630,11 @@ Reglas del cliente (implementadas en `createReadCache` + PWA de taller):
   el recálculo desde las stores es siempre más fresco y tiene preferencia.
 - Archivar un vehículo es op='delete' en `change_log`: la caché local lo
   elimina de las listas (en línea sigue visible con filtro de estado).
-- `/sync/snapshot` sigue pendiente; la repetición completa del pull desde 0
-  (idempotente) cumple ese papel mientras `change_log` no se purgue.
+- `/sync/snapshot` sigue pendiente como optimización: la repetición del pull
+  desde 0 reconstruye el estado incluso después de la purga, porque esta es
+  **compactación replay-segura** (conserva la última fila de cada entidad
+  viva; los grupos cuyo último cambio es un tombstone vencido desaparecen
+  completos, sin resurrecciones).
 
 ### 7.4 Resolución de conflictos
 
@@ -1108,6 +1111,14 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
   build (`<meta name="app-version">`, paquete) y la PWA de taller la toma de
   `/health` (versión del paquete del servidor); se muestra en el panel de
   conexión («Sesión» y tarjeta «Taller») y en la tarjeta de vinculación.
+- [x] Purga de retención (docs §6.1 y §8.5): `POST /admin/retention/purge`
+  (`purge`, owner/admin), manual por fechas (`days ≥ 180` o `before` ISO),
+  confirmación con `dryRun: true`, por lotes (`PURGE_BATCH_SIZE`, 1000) y
+  auditada (`admin.purge`). Compactación replay-segura de `change_log`
+  (conserva la última fila de cada entidad viva; los grupos terminados en
+  tombstone vencido se purgan completos), `sync_operation` vencidas y
+  `audit_event` con suelo de 24 meses. Los datos de negocio NUNCA se purgan
+  aquí: el borrado físico del historial es la purga de Fase 5.
 
 ### Fase 4 — Taller completo
 
@@ -1115,7 +1126,8 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 - Fotos de factura en BD.
 - Reportes de próximos mantenimientos y costos.
 - Correo automático y cola de notificaciones.
-- Purga por fechas y auditoría visible.
+- Purga por fechas de datos de negocio (la de metadatos de sincronización y
+  auditoría ya está en Fase 3).
 - Multiubicación para cadenas.
 
 ### Fase 5 — SaaS y operación

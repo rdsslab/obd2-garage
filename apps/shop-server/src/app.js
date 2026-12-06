@@ -706,6 +706,38 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
         };
     });
 
+    /**
+     * Purga de retención por fechas (docs §6.1 y §8.5): manual, owner/admin,
+     * con confirmación en dos pasos (dryRun) y auditoría. Los tombstones se
+     * conservan AL MENOS 180 días, así que `days` tiene ese suelo.
+     */
+    router.add('POST', '/admin/retention/purge', { scope: 'org', capability: 'purge' }, (ctx) => {
+        const days = Number(ctx.body?.days);
+        const dryRun = ctx.body?.dryRun === true;
+        let before;
+        if (ctx.body?.before) {
+            const parsed = Date.parse(ctx.body.before);
+            if (!Number.isFinite(parsed)) throw badRequest('before debe ser una fecha ISO', { before: 'iso' });
+            before = new Date(parsed).toISOString();
+        } else if (Number.isFinite(days)) {
+            if (days < 180) {
+                throw badRequest('Los tombstones se conservan al menos 180 días (docs §7.1)', { days: 'mínimo 180' });
+            }
+            before = new Date(Date.now() - days * 24 * 3600 * 1000).toISOString();
+        } else {
+            throw badRequest('Indica days (≥ 180) o before (fecha ISO)', { days: 'requerido' });
+        }
+        const result = store.purgeRetention(ctx.orgId, {
+            before,
+            batchSize: config.purgeBatchSize,
+            dryRun,
+        });
+        if (!dryRun) {
+            audit(ctx, 'admin.purge', 'retention', ctx.orgId, { after: { before, ...result } });
+        }
+        return { dryRun, before, ...result };
+    });
+
     // ------------------------------------------------------------- libro del taller
 
     registerBookRoutes(router, { store, db, audit });

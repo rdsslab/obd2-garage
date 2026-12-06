@@ -206,6 +206,12 @@ servidor, configúrale `CORS_ORIGINS` con su origen, p. ej.
 `CORS_ORIGINS=https://rdsslab.github.io`. Los vínculos se revocan desde la
 ficha (admin) o desde la app del cliente.
 
+**Purga de retención (manual):** `POST /api/obd2-garage/admin/retention/purge`
+con `{"days":180,"dryRun":true}` para previsualizar y sin `dryRun` para
+ejecutar (owner/admin, auditada, por lotes con `PURGE_BATCH_SIZE`). Limpia el
+historial de sincronización y auditoría vencidos conservando el estado actual
+— nunca borra llenados, gastos ni mantenimiento.
+
 Variables: `JWT_KEY` (obligatoria en producción), `ALLOW_REGISTRATION`,
 `CORS_ORIGINS`, `MAX_BODY_BYTES`, `LOGIN_ATTEMPTS_PER_MINUTE`. Rutas base:
 `/api/obd2-garage/...` (con sufijo de entorno opcional, p. ej.

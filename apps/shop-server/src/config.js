@@ -38,6 +38,7 @@ export function loadConfig(env = process.env) {
         maxBodyBytes: int(env.MAX_BODY_BYTES, 5 * 1024 * 1024),
         loginAttemptsPerMinute: int(env.LOGIN_ATTEMPTS_PER_MINUTE, 20),
         pairingAttemptsPerMinute: int(env.PAIRING_ATTEMPTS_PER_MINUTE, 30),
+        purgeBatchSize: int(env.PURGE_BATCH_SIZE, 1000),
     };
 
     if (isProd && !config.jwtKey) {

@@ -57,4 +57,75 @@ export function withSync(store, db) {
         }
         return store.getSyncOperation(orgId, opId);
     };
+
+    /**
+     * Purga de retención (docs §6.1 y §7.1): manual, por fechas y por lotes.
+     *
+     * - `change_log`: filas vencidas, conservando la última fila de cada
+     *   entidad SOLO cuando es un upsert (compactación replay-segura). Si el
+     *   último cambio de una entidad es un tombstone vencido, TODAS sus filas
+     *   se purgan: la entidad desaparece del log y un dispositivo nuevo que
+     *   repita el pull desde 0 obtiene el mismo estado final (nunca resucita).
+     * - `sync_operation`: la idempotencia solo importa durante los reintentos.
+     * - `audit_event`: conserva al menos 24 meses (docs §6.1).
+     *
+     * Con `dryRun` cuenta lo que purgaría sin borrar nada.
+     */
+    store.purgeRetention = (orgId, { before, batchSize = 1000, dryRun = false } = {}) => {
+        const cutoff = String(before);
+        const batch = Math.max(1, Math.min(Number(batchSize) || 1000, 10_000));
+        const auditCutoff = new Date(Math.min(
+            Date.parse(cutoff),
+            Date.now() - 730 * 24 * 3600 * 1000,
+        )).toISOString();
+
+        const purgeTable = (table, where, values) => {
+            if (dryRun) {
+                return Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`)
+                    .get(...values).n);
+            }
+            let total = 0;
+            for (;;) {
+                const ids = db.prepare(`SELECT rowid AS rid FROM ${table} WHERE ${where} LIMIT ?`)
+                    .all(...values, batch)
+                    .map(row => row.rid);
+                if (!ids.length) break;
+                const marks = ids.map(() => '?').join(',');
+                db.prepare(`DELETE FROM ${table} WHERE rowid IN (${marks})`).run(...ids);
+                total += ids.length;
+                if (ids.length < batch) break;
+            }
+            return total;
+        };
+
+        // Protegidos: la última fila de un grupo (entity, entity_id) SIEMPRE
+        // QUE sea un upsert (estado final vivo). Si la última es un tombstone
+        // vencido, TODO el grupo se purga: la entidad desaparece del log y un
+        // dispositivo nuevo que repita el pull desde 0 no la resucita.
+        const changeStale = `org_id = ? AND created_at < ? AND seq NOT IN (
+            SELECT m.seq FROM change_log m
+            WHERE m.org_id = ? AND m.op = 'upsert'
+              AND m.seq = (
+                  SELECT MAX(g.seq) FROM change_log g
+                  WHERE g.org_id = m.org_id AND g.entity = m.entity
+                    AND g.entity_id IS m.entity_id))`;
+
+        return {
+            changeLog: purgeTable(
+                'change_log',
+                changeStale,
+                [String(orgId), cutoff, String(orgId)],
+            ),
+            syncOperations: purgeTable(
+                'sync_operation',
+                'org_id = ? AND created_at < ?',
+                [String(orgId), cutoff],
+            ),
+            auditEvents: purgeTable(
+                'audit_event',
+                'org_id = ? AND created_at < ?',
+                [String(orgId), auditCutoff],
+            ),
+        };
+    };
 }
