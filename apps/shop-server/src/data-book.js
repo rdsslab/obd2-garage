@@ -470,4 +470,76 @@ export function withBook(store, db) {
 
         return { vehicleId, group, from: from?.toISOString().slice(0, 10) ?? null, to: to?.toISOString().slice(0, 10) ?? null, periods };
     };
+
+    // Purga de datos de negocio por rango de fechas (docs §4.9, §8.5)
+    // Tablas: fuel_entry, expense, maintenance_record, maintenance_plan,
+    // dtc_event, anomaly, recording, recording_chunk, attachment, reminder, notification.
+    // NOTA: vehicle y customer NO se purgan aquí (solo archive/soft-delete).
+    store.purgeBusinessData = (orgId, { from = null, to = null, batchSize = 1000, dryRun = false } = {}) => {
+        const batch = Math.max(1, Math.min(Number(batchSize) || 1000, 10_000));
+        const dateClause = [];
+        const dateValues = [];
+        if (from) { dateClause.push('date(?) <= date(COALESCE(filled_at, incurred_at, performed_at, created_at, read_at, detected_at, started_at, created_at))'); dateValues.push(String(from).slice(0, 10)); }
+        if (to) { dateClause.push('date(COALESCE(filled_at, incurred_at, performed_at, created_at, read_at, detected_at, started_at, created_at)) <= date(?)'); dateValues.push(String(to).slice(0, 10)); }
+        const whereDate = dateClause.length ? `AND ${dateClause.join(' AND ')}` : '';
+
+        const purgeTable = (table, dateCol, extraWhere = '') => {
+            const where = `org_id = ? ${whereDate} ${extraWhere}`.trim();
+            const vals = [String(orgId), ...dateValues];
+            if (dryRun) {
+                return Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get(...vals).n);
+            }
+            let total = 0;
+            for (;;) {
+                const ids = db.prepare(`SELECT id FROM ${table} WHERE ${where} LIMIT ?`).all(...vals, batch).map(r => r.id);
+                if (!ids.length) break;
+                const marks = ids.map(() => '?').join(',');
+                db.prepare(`DELETE FROM ${table} WHERE id IN (${marks})`).run(...ids);
+                total += ids.length;
+                if (ids.length < batch) break;
+            }
+            return total;
+        };
+
+        // fuel_entry: usa filled_at
+        const fuel = purgeTable('fuel_entry', 'filled_at');
+
+        // expense: usa incurred_at
+        const expense = purgeTable('expense', 'incurred_at');
+
+        // maintenance_record: usa performed_at
+        const maintenanceRecord = purgeTable('maintenance_record', 'performed_at');
+
+        // maintenance_plan: usa created_at (los planes son configuración, se purgan si están inactivos y viejos)
+        const maintenancePlan = purgeTable('maintenance_plan', 'created_at', 'AND active = 0');
+
+        // dtc_event: usa read_at
+        const dtcEvent = purgeTable('dtc_event', 'read_at');
+
+        // anomaly: usa detected_at
+        const anomaly = purgeTable('anomaly', 'detected_at');
+
+        // recording: usa started_at (y sus chunks en cascada)
+        const recording = purgeTable('recording', 'started_at');
+
+        // recording_chunk: se purga por recording_id (cascada manual si no hay FK ON DELETE CASCADE)
+        if (!dryRun) {
+            const recIds = db.prepare(`SELECT id FROM recording WHERE org_id = ? ${whereDate}`).all(String(orgId), ...dateValues).map(r => r.id);
+            if (recIds.length) {
+                const marks = recIds.map(() => '?').join(',');
+                db.prepare(`DELETE FROM recording_chunk WHERE recording_id IN (${marks})`).run(...recIds);
+            }
+        }
+
+        // attachment: usa created_at
+        const attachment = purgeTable('attachment', 'created_at');
+
+        // reminder: usa due_at o created_at
+        const reminder = purgeTable('reminder', 'due_at');
+
+        // notification: usa created_at (solo las de esta org, las globales no)
+        const notification = purgeTable('notification', 'created_at', 'AND org_id IS NOT NULL');
+
+        return { fuel, expense, maintenanceRecord, maintenancePlan, dtcEvent, anomaly, recording, attachment, reminder, notification };
+    };
 }

@@ -758,6 +758,35 @@ export function createApp({ db, config, jwtKey, log = () => {}, store = createSt
         return { dryRun, before, ...result };
     });
 
+    /**
+     * Purga de datos de negocio por fechas (docs §4.9, §8.5): manual, owner/admin,
+     * con confirmación en dos pasos (dryRun) y auditoría.
+     * Purga: fuel_entry, expense, maintenance_record, maintenance_plan (inactivos),
+     * dtc_event, anomaly, recording, attachment, reminder, notification.
+     * NO purga: vehicle, customer, app_user, organization, membership, catalogs.
+     */
+    router.add('POST', '/admin/business-data/purge', { scope: 'org', capability: 'purge' }, (ctx) => {
+        let from, to;
+        if (ctx.body?.from) {
+            const parsed = Date.parse(ctx.body.from);
+            if (!Number.isFinite(parsed)) throw badRequest('from debe ser una fecha ISO', { from: 'iso' });
+            from = new Date(parsed).toISOString().slice(0, 10);
+        }
+        if (ctx.body?.to) {
+            const parsed = Date.parse(ctx.body.to);
+            if (!Number.isFinite(parsed)) throw badRequest('to debe ser una fecha ISO', { to: 'iso' });
+            to = new Date(parsed).toISOString().slice(0, 10);
+        }
+        if (!from && !to) throw badRequest('Indica from y/o to (fechas ISO)', { from: 'requerido', to: 'requerido' });
+        const dryRun = ctx.body?.dryRun === true;
+        const batchSize = Math.max(1, Math.min(Number(ctx.body?.batchSize) || config.purgeBatchSize, 10_000));
+        const result = store.purgeBusinessData(ctx.orgId, { from, to, batchSize, dryRun });
+        if (!dryRun) {
+            audit(ctx, 'admin.purge', 'business_data', ctx.orgId, { after: { from, to, ...result } });
+        }
+        return { dryRun, from, to, batchSize, ...result };
+    });
+
     // ------------------------------------------------------------- libro del taller
 
     registerBookRoutes(router, { store, db, audit });
