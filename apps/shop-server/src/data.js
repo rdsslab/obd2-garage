@@ -17,6 +17,7 @@ import { withLinks } from './data-links.js';
 import { withDiagnostics } from './data-diagnostics.js';
 import { withAttachments } from './data-attachments.js';
 import { withReminders } from './data-reminders.js';
+import { withNotifications } from './data-notifications.js';
 
 export function createStore(db) {
     const store = {};
@@ -399,6 +400,7 @@ export function createStore(db) {
     withDiagnostics(store, db);
     withAttachments(store, db);
     withReminders(store, db);
+    withNotifications(store, db);
 
     store.db = db;
     return store;

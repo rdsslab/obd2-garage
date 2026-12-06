@@ -10,7 +10,7 @@
  * guarda qué versión tiene la base.
  */
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /**
  * Catálogos globales (org_id NULL) con UUID fijos: idempotentes y estables
@@ -493,6 +493,32 @@ export const MIGRATIONS = [
             )`,
             `CREATE INDEX IF NOT EXISTS idx_reminder_vehicle ON reminder (org_id, vehicle_id, due_at)`,
             `CREATE INDEX IF NOT EXISTS idx_reminder_status ON reminder (org_id, status, due_at)`,
+        ],
+    },
+    {
+        version: 8,
+        statements: [
+            // Cola de notificaciones/correos (docs §4.8 y §8.9):
+            // org_id NULL permite notificaciones globales (p.ej. sistema).
+            // template: 'maintenance-due', 'maintenance-overdue', 'custom', etc.
+            // payload_json: datos para la plantilla (vehicle, customer, dueAt, dueKm, link...).
+            // Reintentos: attempts < MAX_ATTEMPTS, next_attempt_at con backoff exponencial.
+            `CREATE TABLE IF NOT EXISTS notification (
+                id TEXT PRIMARY KEY,
+                org_id TEXT REFERENCES organization(id),
+                to_email TEXT NOT NULL,
+                template TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'queued',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                next_attempt_at TEXT,
+                sent_at TEXT,
+                error TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )`,
+            `CREATE INDEX IF NOT EXISTS idx_notification_status ON notification (status, next_attempt_at)`,
+            `CREATE INDEX IF NOT EXISTS idx_notification_org ON notification (org_id, status)`,
         ],
     },
 ];

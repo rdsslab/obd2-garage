@@ -17,6 +17,7 @@ import { loadConfig, resolveJwtKey } from './config.js';
 import { openDatabase } from './db.js';
 import { createApp } from './app.js';
 import { createStatic } from './static.js';
+import { startJobs } from './jobs.js';
 
 const level = (levelName, message, error) => {
     const line = `[${new Date().toISOString()}] ${levelName.toUpperCase()} ${message}`;
@@ -28,6 +29,9 @@ const config = loadConfig();
 const jwtKey = resolveJwtKey(config);
 const db = openDatabase(config.dbFile);
 const app = createApp({ db, config, jwtKey });
+
+// Jobs recurrentes (notification-dispatch + maintenance-reminders)
+const jobs = startJobs({ store: app.store, db, config, log: app.log });
 
 const publicDir = process.env.SHOP_PUBLIC_DIR
     || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');

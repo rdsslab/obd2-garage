@@ -39,6 +39,17 @@ export function loadConfig(env = process.env) {
         loginAttemptsPerMinute: int(env.LOGIN_ATTEMPTS_PER_MINUTE, 20),
         pairingAttemptsPerMinute: int(env.PAIRING_ATTEMPTS_PER_MINUTE, 30),
         purgeBatchSize: int(env.PURGE_BATCH_SIZE, 1000),
+        // SMTP global (fallback si el taller no configura sus AppVars)
+        smtp: env.SMTP_HOST && env.SMTP_PORT ? {
+            host: env.SMTP_HOST,
+            port: int(env.SMTP_PORT, 587),
+            secure: bool(env.SMTP_SECURE, false),
+            user: env.SMTP_USER ?? '',
+            pass: env.SMTP_PASS ?? '',
+            from: env.SMTP_FROM ?? `OBD2 Garage <noreply@${env.SMTP_HOST}>`,
+        } : null,
+        // URL base para enlaces en correos (producción: dominio real)
+        appBaseUrl: env.APP_BASE_URL ?? null,
     };
 
     if (isProd && !config.jwtKey) {
