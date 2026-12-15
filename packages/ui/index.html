@@ -104,17 +104,6 @@
         <label class="switch"><input type="checkbox" id="dashMode"><span data-i18n="live.dash">Tablero</span></label>
         <button id="liveRec" class="btn ghost" data-i18n="live.record">Grabar</button>
       </div>
-      <div class="card fuel-live-card">
-        <div class="row between">
-          <h2 data-i18n="fuel.liveTitle">Consumo según tanqueos</h2>
-          <span id="fuelLiveInfo" class="muted"></span>
-        </div>
-        <div class="fuel-live-layout">
-          <div id="fuelLiveGauge"></div>
-          <dl id="fuelLiveDetails" class="kv wide"></dl>
-        </div>
-        <p class="hint" data-i18n="fuel.liveHint">Calculado con el kilometraje y los tanqueos registrados (llenados completos). No es una medición en vivo.</p>
-      </div>
       <div id="liveGrid" class="grid"></div>
       <p id="liveEmpty" class="empty" data-i18n="live.empty">Conéctate e inicia el tiempo real para ver los sensores.</p>
       <details class="raw"><summary data-i18n="live.raw">Bytes crudos</summary><code id="liveRaw"></code></details>
@@ -227,13 +216,6 @@
               <option value="gal_us" data-i18n="units.volume.gal_us">Galones US</option>
               <option value="gal_uk" data-i18n="units.volume.gal_uk">Galones UK</option>
             </select></label>
-          <label class="field"><span data-i18n="settings.consumptionUnit">Consumo</span>
-            <select id="setConsumptionUnit">
-              <option value="km_l" data-i18n="units.consumption.km_l">km/L</option>
-              <option value="l_100km" data-i18n="units.consumption.l_100km">L/100 km</option>
-              <option value="mpg_us" data-i18n="units.consumption.mpg_us">MPG US</option>
-              <option value="mpg_uk" data-i18n="units.consumption.mpg_uk">MPG UK</option>
-            </select></label>
         </div>
       </div>
       <div class="card">
@@ -326,6 +308,17 @@
       <div class="card">
         <h2 data-i18n="fuel.metricsTitle">Métricas de consumo</h2>
         <div id="fuelMetrics" class="grid"></div>
+      </div>
+      <div class="card fuel-live-card">
+        <div class="row between">
+          <h2 data-i18n="fuel.liveTitle">Consumo según tanqueos</h2>
+          <span id="fuelLiveInfo" class="muted"></span>
+        </div>
+        <div class="fuel-live-layout">
+          <div id="fuelLiveGauge"></div>
+          <dl id="fuelLiveDetails" class="kv wide"></dl>
+        </div>
+        <p class="hint" data-i18n="fuel.liveHint">Calculado con el kilometraje y los tanqueos registrados (llenados completos). No es una medición en vivo.</p>
       </div>
       <div class="card">
         <div class="row between"><h2 data-i18n="fuel.list">Historial de tanqueo</h2></div>
@@ -420,13 +413,10 @@
           <h2 data-i18n="fuel.historyTitle">Historial de consumo</h2>
           <span id="fuelHistoryInfo" class="muted"></span>
         </div>
-        <div class="fuel-history-layout">
-          <div id="fuelHistoryGauge"></div>
-          <div class="fuel-history-plot">
-            <canvas id="fuelHistoryChart"></canvas>
-            <span id="fuelHistoryEmpty" class="empty" data-i18n="fuel.historyEmpty">Sin segmentos válidos entre tanqueos.</span>
-            <span id="fuelHistoryUnit" class="muted" aria-hidden="true"></span>
-          </div>
+        <div class="fuel-history-plot">
+          <canvas id="fuelHistoryChart"></canvas>
+          <span id="fuelHistoryEmpty" class="empty" data-i18n="fuel.historyEmpty">Sin segmentos válidos entre tanqueos.</span>
+          <span id="fuelHistoryUnit" class="muted"></span>
         </div>
         <dl id="fuelHistoryDetails" class="kv wide"></dl>
       </div>

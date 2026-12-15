@@ -20,7 +20,7 @@ export const US_GALLONS_PER_UK_GALLON = ML_PER_GALLON_UK / ML_PER_GALLON_US;
 
 export const DISTANCE_UNITS = ['km', 'mi'];
 export const VOLUME_UNITS = ['l', 'gal_us', 'gal_uk'];
-export const CONSUMPTION_UNITS = ['km_l', 'l_100km', 'mpg_us', 'mpg_uk'];
+export const CONSUMPTION_UNITS = ['km_gal_us', 'km_gal_uk', 'km_l', 'mi_l', 'l_100km', 'mpg_us', 'mpg_uk'];
 export const CURRENCIES = ['USD', 'EUR', 'COP', 'MXN', 'PEN', 'CLP', 'ARS', 'BRL'];
 
 export const DEFAULT_SETTINGS = {
@@ -29,6 +29,20 @@ export const DEFAULT_SETTINGS = {
     volumeUnit: 'gal_us',
     consumptionUnit: 'km_l',
 };
+
+/**
+ * Unidad de consumo derivada de distancia + volumen: es la que se muestra en
+ * toda la app (ya no se elige a mano).
+ *   km  + gal US → km/gal US      km  + L     → km/L
+ *   km  + gal UK → km/gal UK      mi  + L     → mi/L
+ *   mi  + gal US → MPG US         mi  + gal UK → MPG UK
+ */
+export function consumptionUnitFor(distanceUnit, volumeUnit) {
+    const d = oneOf(distanceUnit, DISTANCE_UNITS, 'km');
+    const v = oneOf(volumeUnit, VOLUME_UNITS, 'gal_us');
+    if (d === 'km') return v === 'gal_us' ? 'km_gal_us' : v === 'gal_uk' ? 'km_gal_uk' : 'km_l';
+    return v === 'gal_us' ? 'mpg_us' : v === 'gal_uk' ? 'mpg_uk' : 'mi_l';
+}
 
 const oneOf = (value, list, fallback) => (list.includes(value) ? value : fallback);
 const numeric = (value) => {
@@ -121,6 +135,9 @@ export function consumptionFromKmPerUsGallon(kmPerUsGallon, unit = 'km_l') {
     if (unit === 'l_100km') return 100 / kmPerLiter;
     if (unit === 'mpg_us') return n / KM_PER_MILE;
     if (unit === 'mpg_uk') return (n * US_GALLONS_PER_UK_GALLON) / KM_PER_MILE;
+    if (unit === 'km_gal_us') return n;
+    if (unit === 'km_gal_uk') return n * US_GALLONS_PER_UK_GALLON;
+    if (unit === 'mi_l') return kmPerLiter / KM_PER_MILE;
     return kmPerLiter;
 }
 
@@ -131,6 +148,9 @@ export function consumptionToKmPerUsGallon(value, unit = 'km_l') {
     if (unit === 'l_100km') return (100 / n) * (ML_PER_GALLON_US / ML_PER_LITER);
     if (unit === 'mpg_us') return n * KM_PER_MILE;
     if (unit === 'mpg_uk') return (n * KM_PER_MILE) / US_GALLONS_PER_UK_GALLON;
+    if (unit === 'km_gal_us') return n;
+    if (unit === 'km_gal_uk') return n / US_GALLONS_PER_UK_GALLON;
+    if (unit === 'mi_l') return n * KM_PER_MILE * (ML_PER_GALLON_US / ML_PER_LITER);
     return n * (ML_PER_GALLON_US / ML_PER_LITER);
 }
 
@@ -144,6 +164,7 @@ export function shortUnitLabel(unit) {
     return {
         km: 'km', mi: 'mi',
         l: 'L', gal_us: 'gal US', gal_uk: 'gal UK',
-        km_l: 'km/L', l_100km: 'L/100 km', mpg_us: 'MPG US', mpg_uk: 'MPG UK',
+        km_gal_us: 'km/gal', km_gal_uk: 'km/gal UK', km_l: 'km/L', mi_l: 'mi/L',
+        l_100km: 'L/100 km', mpg_us: 'MPG US', mpg_uk: 'MPG UK',
     }[unit] || unit;
 }

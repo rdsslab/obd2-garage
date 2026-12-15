@@ -14,7 +14,7 @@ import {
 } from './fuel-model.js';
 import { dateTime, day } from './time-format.js';
 import {
-    consumptionFromKmPerUsGallon, consumptionLabelKey,
+    consumptionFromKmPerUsGallon, consumptionLabelKey, consumptionUnitFor,
     fromKm, fromUsGallons, KM_PER_MILE, priceFromUsGallon, priceToUsGallon,
     shortUnitLabel, toKm, toUsGallons,
 } from './units.js';
@@ -87,7 +87,8 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     const settings = () => store.settings;
     const distanceUnit = () => settings().distanceUnit || 'km';
     const volumeUnit = () => settings().volumeUnit || 'gal_us';
-    const consumptionUnit = () => settings().consumptionUnit || 'km_l';
+    // La unidad de consumo se deriva de distancia + volumen: no hay selector.
+    const consumptionUnit = () => consumptionUnitFor(distanceUnit(), volumeUnit());
     const consumptionLabel = () => t(consumptionLabelKey(consumptionUnit()));
     const consumptionInverted = () => consumptionUnit() === 'l_100km';
     // Etiquetas cortas para mostrar junto a los valores (km, mi, L, gal US…).
@@ -163,7 +164,6 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         const s = settings();
         for (const [id, value] of [
             ['setDistanceUnit', s.distanceUnit], ['setVolumeUnit', s.volumeUnit],
-            ['setConsumptionUnit', s.consumptionUnit],
         ]) { const el = $(id); if (el) el.value = value; }
         setText('pfTankUnit', volumeShort());
         setText('pfInitialKmUnit', distanceShort());
@@ -323,7 +323,6 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     for (const [id, key] of [
         ['setDistanceUnit', 'distanceUnit'],
         ['setVolumeUnit', 'volumeUnit'],
-        ['setConsumptionUnit', 'consumptionUnit'],
     ]) {
         $(id)?.addEventListener('change', (e) => {
             store.setSettings({ [key]: e.target.value });
@@ -1085,7 +1084,11 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
 
     function renderGauges() {
         const economy = consumptionFromKmPerUsGallon(metrics.kmPerGal ?? metrics.latestKmPerGal, consumptionUnit());
-        historyGauge.update({ value: economy, min: 0, max: gaugeMax(economy), unit: consumptionLabel(), label: t('fuel.avg'), invert: consumptionInverted() });
+        // El gauge circular salió del panel de Gráficas: solo se actualiza si
+        // el elemento sigue en el DOM (el de Combustible sigue vivo).
+        if (historyGauge.el.isConnected) {
+            historyGauge.update({ value: economy, min: 0, max: gaugeMax(economy), unit: consumptionLabel(), label: t('fuel.avg'), invert: consumptionInverted() });
+        }
         setText('fuelHistoryInfo', t('fuel.historyInfo', { n: metrics.count, s: metrics.segments.length }));
         // El gráfico dibuja los valores en la unidad seleccionada: se rotula
         // para que no quede solo un número sin unidades.

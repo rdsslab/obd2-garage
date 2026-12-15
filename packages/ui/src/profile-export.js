@@ -10,7 +10,7 @@ import { fuelMetrics, isFullTank, latestEffectiveKm, maintenanceCost, maintenanc
 import { getLang, t } from './i18n.js';
 import { dateTime, day } from './time-format.js';
 import {
-    consumptionFromKmPerUsGallon, fromKm, fromUsGallons, priceFromUsGallon, shortUnitLabel,
+    consumptionFromKmPerUsGallon, consumptionUnitFor, fromKm, fromUsGallons, priceFromUsGallon, shortUnitLabel,
 } from './units.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -201,9 +201,11 @@ function renderHtml(data) {
     const dist = (km, d = 0) => (km == null ? '—' : `${num(fromKm(km, settings.distanceUnit), d)} ${shortUnitLabel(settings.distanceUnit)}`);
     const vol = (gallons, d = 2) => (gallons == null ? '—' : `${num(fromUsGallons(gallons, settings.volumeUnit), d)} ${shortUnitLabel(settings.volumeUnit)}`);
     const price = (perGallon) => (perGallon == null ? '—' : `${data.currency} ${num(priceFromUsGallon(perGallon, settings.volumeUnit), 2)}/${shortUnitLabel(settings.volumeUnit)}`);
+    // La unidad de consumo se deriva de distancia + volumen, como en la app.
+    const consUnit = consumptionUnitFor(settings.distanceUnit, settings.volumeUnit);
     const cons = (kmPerGallon, d = 1) => {
-        const value = consumptionFromKmPerUsGallon(kmPerGallon, settings.consumptionUnit);
-        return value == null ? '—' : `${num(value, d)} ${shortUnitLabel(settings.consumptionUnit)}`;
+        const value = consumptionFromKmPerUsGallon(kmPerGallon, consUnit);
+        return value == null ? '—' : `${num(value, d)} ${shortUnitLabel(consUnit)}`;
     };
     const costPerDist = (costPerKm, d = 2) => {
         if (costPerKm == null) return '—';
@@ -220,7 +222,7 @@ function renderHtml(data) {
         [label('fuel.year'), p.year || '—'], [label('fuel.plate'), p.plate || '—'],
         [label('settings.distanceUnit'), t(`units.distance.${settings.distanceUnit}`)],
         [label('settings.volumeUnit'), t(`units.volume.${settings.volumeUnit}`)],
-        [label('settings.consumptionUnit'), t(`units.consumption.${settings.consumptionUnit}`)],
+        [label('settings.consumptionUnit'), t(`units.consumption.${consUnit}`)],
         [label('common.notes'), p.notes || '—'],
     ] : [];
     const metricRows = [

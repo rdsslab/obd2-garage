@@ -354,8 +354,8 @@ input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 8px; borde
 .catalog-add input { flex: 1; min-width: 120px; }
 
 /* Gauges de consumo (km/gal) */
-.fuel-live-layout, .fuel-history-layout { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-.fuel-live-layout dl, .fuel-history-layout dl { flex: 1; min-width: 220px; }
+.fuel-live-layout { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.fuel-live-layout dl { flex: 1; min-width: 220px; }
 .fuel-gauge {
   --pct: 0;
   --gauge-color: var(--ok);
@@ -368,7 +368,7 @@ input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 8px; borde
 .fuel-gauge .g-value { display: block; font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .fuel-gauge .g-unit { display: block; font-size: .72rem; color: var(--muted); }
 .fuel-gauge .g-label { position: absolute; z-index: 1; bottom: 17px; font-size: .65rem; color: var(--muted); }
-.fuel-history-plot { position: relative; flex: 1; min-width: min(100%, 320px); height: 150px; }
+.fuel-history-plot { position: relative; flex: 1; min-width: min(100%, 320px); height: 220px; }
 .fuel-history-plot canvas { width: 100%; height: 100%; display: block; }
 .fuel-history-plot .empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; font-size: .82rem; }
 @media (max-width: 480px) { .fuel-gauge { width: 112px; } .fuel-history-plot { height: 120px; } }
