@@ -103,13 +103,15 @@ export function startApp(client) {
         $('sProfile').textContent = state.profile || '—';
         $('sVolt').textContent = state.voltage != null ? `${state.voltage} V` : '—';
         $('sApp').textContent = appVersion();
-        // Actualizar badge de versión en la barra superior
+        // Actualizar badge de versión en la barra superior y la página de inicio
         const version = appVersion();
         const badge = $('appVersionBadge');
         if (badge) {
             badge.textContent = `v${version}`;
             badge.hidden = false;
         }
+        const metaVersion = $('appMetaVersion');
+        if (metaVersion) metaVersion.textContent = `v${version}`;
         $('connError').hidden = !state.error;
         $('connError').textContent = state.status === 'reconnecting'
             ? `${state.error || t('conn.reconnectLost')}${t('conn.reconnectHint')}`

@@ -1,0 +1,8 @@
+# Nota: Google solo respeta robots.txt en la RAÍZ del dominio
+# (https://rdsslab.github.io/robots.txt), que requiere un repo de usuario
+# aparte. Este archivo cubre rastreadores que sí lo buscan en el subdirectorio
+# y no hace daño; GitHub Pages no bloquea el rastreo por defecto.
+User-agent: *
+Allow: /
+
+Sitemap: https://rdsslab.github.io/obd2-garage/sitemap.xml

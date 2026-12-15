@@ -53,6 +53,10 @@
   <main>
     <!-- Conexión -->
     <section id="tab-conn" class="panel" role="tabpanel">
+      <p class="app-meta">
+        <strong data-i18n="app.title">OBD2 Diagnóstico</strong>
+        <span id="appMetaVersion" class="muted"></span>
+      </p>
       <div class="card">
         <h2 data-i18n="conn.adapter">Adaptador ELM327</h2>
         <label class="field"><span data-i18n="conn.port">Puerto</span>
@@ -88,14 +92,6 @@
           <dt data-i18n="conn.appVersion">Versión de la app</dt><dd id="sApp">—</dd>
         </dl>
         <p id="sessionHint" class="hint" data-i18n="conn.sessionDirect">Pon el contacto en ON antes de conectar.</p>
-      </div>
-      <div class="card" id="shopLinkCard" hidden>
-        <h2 data-i18n="shop.title">Taller</h2>
-        <div id="shopLinkBody"></div>
-        <div id="shopSyncBar" class="row actions" hidden>
-          <button id="shopSyncNow" class="btn ghost small" data-i18n="shop.syncNow">Sincronizar ahora</button>
-          <span id="shopSyncStatus" class="hint"></span>
-        </div>
       </div>
     </section>
 
@@ -304,13 +300,13 @@
             <input id="fuelGallons" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
           <label class="field"><span data-i18n="fuel.priceGal">Precio</span> <span id="fuelPriceUnit" class="muted"></span>
             <input id="fuelPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
-          <label class="field"><span data-i18n="fuel.levelAfter">Nivel después de tanquear (%)</span>
-            <input id="fuelLevel" type="number" min="5" max="100" step="1" inputmode="numeric" value="100" required></label>
+          <label class="field"><span data-i18n="fuel.fullTank">Tanque lleno</span>
+            <label class="switch"><input type="checkbox" id="fuelFull"><span data-i18n="fuel.fullTankLabel">Lo llenaste hasta el tope</span></label></label>
           <label class="field"><span data-i18n="fuel.fuelType">Tipo de combustible</span>
             <select id="fuelType"></select></label>
           <label class="field span-2"><span data-i18n="common.notes">Notas</span>
             <input id="fuelNotes" type="text" maxlength="160"></label>
-          <p class="hint span-2" data-i18n="fuel.levelHint">100 % = tanque lleno. Si queda parcial, se estima el consumo con volumen ÷ (nivel/100).</p>
+          <p class="hint span-2" data-i18n="fuel.levelHint">El consumo se calcula entre tanqueadas con el tanque lleno: marca el check solo cuando llenaste el tanque hasta el tope. Los llenados parciales suman sus galones al siguiente tramo.</p>
           <details class="advanced span-2">
             <summary data-i18n="fuel.dateTimeTitle">Fecha y hora (por defecto la local)</summary>
             <div class="settings-grid">
@@ -618,6 +614,15 @@
               <button type="button" id="maintTypeCancel2" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
             </form>
           </div>
+        </div>
+      </div>
+
+      <div class="card" id="shopLinkCard" hidden>
+        <h2 data-i18n="shop.title">Taller</h2>
+        <div id="shopLinkBody"></div>
+        <div id="shopSyncBar" class="row actions" hidden>
+          <button id="shopSyncNow" class="btn ghost small" data-i18n="shop.syncNow">Sincronizar ahora</button>
+          <span id="shopSyncStatus" class="hint"></span>
         </div>
       </div>
     </section>

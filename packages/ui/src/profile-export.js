@@ -6,7 +6,7 @@
  * de sensores asociadas a ese vehículo (las locales y las del servidor).
  * La misma información se presenta como JSON y como informe HTML legible.
  */
-import { fuelMetrics, latestEffectiveKm, maintenanceCost, maintenanceStatus } from './fuel-model.js';
+import { fuelMetrics, isFullTank, latestEffectiveKm, maintenanceCost, maintenanceStatus } from './fuel-model.js';
 import { getLang, t } from './i18n.js';
 import {
     consumptionFromKmPerUsGallon, fromKm, fromUsGallons, priceFromUsGallon, shortUnitLabel,
@@ -231,7 +231,7 @@ function renderHtml(data) {
     const kmRows = data.manualKm.map(e => [when(e), dist(e.km, 0), e.notes || '—']);
     const fuelRows = data.refuels.map(e => [
         when(e), dist(e.km, 0), vol(e.gallons, 2), money(e.totalPaid),
-        price(e.pricePerGallon), `${num(e.levelAfter, 0)} %`, fuelName(e.fuelType), e.notes || '—',
+        price(e.pricePerGallon), t(isFullTank(e) ? 'fuel.fullTankShort' : 'fuel.partialShort'), fuelName(e.fuelType), e.notes || '—',
     ]);
     const maintRows = (data.maintenance || []).map(e => {
         const st = maintenanceStatus(e, data.currentKm?.km);
@@ -293,7 +293,7 @@ ${section(label('profile.title'), table([label('export.field'), label('export.va
 ${section(label('profile.currentTitle'), `<p><strong>${dist(data.currentKm.km, 0)}</strong> · ${esc(sourceLabel)}</p>`)}
 ${section(label('fuel.metricsTitle'), table([label('export.field'), label('export.value'), label('export.detail')], metricRows))}
 ${section(label('profile.manualList'), table([label('common.date'), label('common.km'), label('common.notes')], kmRows))}
-${section(label('fuel.list'), table([label('common.date'), label('common.km'), label('fuel.gallons'), label('fuel.totalPaid'), label('fuel.priceGal'), label('fuel.levelAfter'), label('fuel.fuelType'), label('common.notes')], fuelRows))}
+${section(label('fuel.list'), table([label('common.date'), label('common.km'), label('fuel.gallons'), label('fuel.totalPaid'), label('fuel.priceGal'), label('fuel.fullTank'), label('fuel.fuelType'), label('common.notes')], fuelRows))}
 ${section(label('expense.title'), table([label('common.date'), label('expense.category'), label('expense.amount'), label('expense.vendor'), label('common.notes')], expenseRows))}
 ${section(label('maint.title'), table([label('common.date'), label('maint.type'), label('common.km'), label('maint.interval'), label('maint.months'), label('maint.dueKm'), label('maint.dueAt'), label('maint.status'), label('maint.totalCost'), label('maint.alert'), label('maint.partNumber'), label('common.notes')], maintRows))}
 ${section(label('export.dtcs'), data.dtcHistory.length ? data.dtcHistory.map(dtcTable).join('') : `<p class="empty">${esc(t('export.noData'))}</p>`)}

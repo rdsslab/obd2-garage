@@ -161,6 +161,11 @@ const normalizeEntry = (e = {}) => ({
 
 const normalizeFuel = (e = {}) => {
     const gallons = toNumber(e.gallons) ?? (toNumber(e.volumeMl) != null ? Number(e.volumeMl) / 3785.411784 : 0);
+    // «Tanque lleno» viene del formulario nuevo (check). Los registros
+    // antiguos no lo traen: se infiere del nivel guardado (>= 100 % era el
+    // valor por defecto del formulario viejo y cuenta como lleno).
+    const legacyLevel = Number.isFinite(Number(e.levelAfter)) ? Number(e.levelAfter) : null;
+    const fullTank = typeof e.fullTank === 'boolean' ? e.fullTank : (legacyLevel == null ? true : legacyLevel >= 100);
     return {
         ...normalizeEntry(e),
         gallons: Number(gallons) || 0,
@@ -168,7 +173,9 @@ const normalizeFuel = (e = {}) => {
         totalPaid: Number(e.totalPaid) || 0,
         pricePerGallon: Number(e.pricePerGallon) || 0,
         fuelType: normalizeFuelCode(e.fuelType),
-        levelAfter: Number.isFinite(Number(e.levelAfter)) ? Number(e.levelAfter) : 100,
+        fullTank,
+        // Conservado por compatibilidad con datos y exportaciones antiguas.
+        levelAfter: fullTank ? 100 : (legacyLevel ?? 100),
     };
 };
 

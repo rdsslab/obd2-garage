@@ -21,6 +21,11 @@ const root = path.resolve(here, '../..');
 const dist = path.join(here, 'dist');
 const UI = path.join(root, 'packages/ui');
 
+// URL pública canónica de la PWA en GitHub Pages (project site). La usan el
+// canonical, Open Graph y el sitemap; si algún día hay dominio propio o cambia
+// el nombre del repo, solo hay que ajustarla aquí.
+const SITE_URL = 'https://rdsslab.github.io/obd2-garage/';
+
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 
@@ -54,11 +59,40 @@ html = html.replace('<link rel="icon" href="src/icon.svg" type="image/svg+xml">'
     '  <link rel="apple-touch-icon" href="icons/icon-any-192.png">',
     '  <link rel="manifest" href="manifest.webmanifest">',
     '  <meta name="description" content="Diagnóstico OBD2 / KWP2000 con un ELM327 por Web Serial (Bluetooth o USB)">',
+    // SEO: canonical, rastreo y tarjetas al compartir (la URL del og:image debe ser absoluta).
+    `  <link rel="canonical" href="${SITE_URL}">`,
+    '  <meta name="robots" content="index, follow">',
+    `  <meta property="og:type" content="website">`,
+    '  <meta property="og:site_name" content="OBD2 Diagnóstico">',
+    '  <meta property="og:title" content="OBD2 Diagnóstico — escáner ELM327 en tu navegador">',
+    '  <meta property="og:description" content="Lee códigos de error (DTC), ve sensores en tiempo real y registra tanqueos, gastos y mantenimiento de tu vehículo con un adaptador ELM327 por Web Serial. Gratis, sin cuentas: tus datos quedan en tu teléfono.">',
+    `  <meta property="og:url" content="${SITE_URL}">`,
+    `  <meta property="og:image" content="${SITE_URL}icons/icon-any-512.png">`,
+    '  <meta property="og:locale" content="es">',
+    '  <meta name="twitter:card" content="summary">',
+    '  <meta name="twitter:title" content="OBD2 Diagnóstico — escáner ELM327 en tu navegador">',
+    '  <meta name="twitter:description" content="Diagnóstico OBD2 con un ELM327 por Web Serial: códigos de error, sensores en tiempo real y registro de tanqueos y mantenimiento.">',
+    `  <meta name="twitter:image" content="${SITE_URL}icons/icon-any-512.png">`,
 ].join('\n'));
 // Versión de la app para el panel de conexión (docs §7.6): la versión del
 // paquete identifica la compilación publicada (el hash del SW versiona la caché).
 const pkg = JSON.parse(await readFile(path.join(here, 'package.json'), 'utf8'));
 html = html.replace('</head>', `  <meta name="app-version" content="${pkg.version}">\n</head>`);
+// Datos estructurados para Google (resultado enriquecido de aplicación web).
+const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'OBD2 Diagnóstico',
+    url: SITE_URL,
+    description: 'Diagnóstico OBD2 / KWP2000 con un ELM327 por Web Serial: códigos de error (DTC), sensores en tiempo real y registro de tanqueos, gastos y mantenimiento.',
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Web',
+    browserRequirements: 'Requiere un navegador con Web Serial (Chrome o Edge)',
+    inLanguage: 'es',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+html = html.replace('</head>', `  <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>\n</head>`);
 await writeFile(path.join(dist, 'index.html'), html);
 
 // 3. Offline cache: list every file and version the cache by content hash

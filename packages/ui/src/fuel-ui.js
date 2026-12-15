@@ -9,7 +9,7 @@
 import { getLang, onLang, t } from './i18n.js';
 import { EXPENSE_CATEGORIES, FuelStore, FUEL_KEY, newId } from './fuel-store.js';
 import {
-    clamp, deriveFuelFields, entryTimestamp, fuelMetrics, latestEffectiveKm,
+    clamp, deriveFuelFields, entryTimestamp, fuelMetrics, isFullTank, latestEffectiveKm,
     liveFuelEstimate, localDateTime, maintenanceCost, maintenanceStatus, round, toNumber,
 } from './fuel-model.js';
 import {
@@ -430,7 +430,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         $('fuelGallons').value = '';
         $('fuelPrice').value = displayPrice != null ? fmtNum(displayPrice, 2) : '';
         renderFuelEntryTypeOptions(profile()?.fuelType);
-        $('fuelLevel').value = 100;
+        $('fuelFull').checked = false;
         $('fuelNotes').value = '';
         setHidden('fuelCancel', true);
         $('fuelForm').classList.remove('edited');
@@ -461,7 +461,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             const economy = seg ? fmtConsumption(seg.kmPerGal, 1) : '';
             return `<article class="fuel-item${editingFuel === e.id ? ' edited' : ''}">
               <div class="info"><strong>${esc(when(e))} · ${esc(fmtDistance(e.km, 0))}</strong>
-                <small>${esc(fmtVolume(e.gallons, 2))} · ${esc(money(e.totalPaid))} · ${esc(fmtPrice(e.pricePerGallon, 2))} · ${esc(typeLabel(e.fuelType))}${e.levelAfter < 100 ? ` · ${esc(fmtNum(e.levelAfter, 0))} %` : ''}</small>
+                <small>${esc(fmtVolume(e.gallons, 2))} · ${esc(money(e.totalPaid))} · ${esc(fmtPrice(e.pricePerGallon, 2))} · ${esc(typeLabel(e.fuelType))} · ${esc(t(isFullTank(e) ? 'fuel.fullTankShort' : 'fuel.partialShort'))}</small>
                 ${economy ? `<small>${esc(economy)}${seg.costPerKm != null ? ` · ${esc(fmtCostPerDistance(seg.costPerKm, 2))}` : ''}</small>` : ''}
                 ${e.notes ? `<small>${esc(e.notes)}</small>` : ''}</div>
               <button type="button" class="btn ghost" data-edit-fuel="${esc(e.id)}">${esc(t('common.edit'))}</button>
@@ -496,7 +496,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             totalPaid: derived.totalPaid,
             pricePerGallon: pricePerGallon ?? 0,
             fuelType: $('fuelType').value,
-            levelAfter: clamp(toNumber($('fuelLevel').value, 100) ?? 100, 5, 100),
+            fullTank: $('fuelFull').checked,
             notes: $('fuelNotes').value.trim(),
         };
         try {
@@ -525,7 +525,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             $('fuelGallons').value = fmtNum(fromUsGallons(entry.gallons, volumeUnit()), 2);
             $('fuelPrice').value = fmtNum(priceFromUsGallon(entry.pricePerGallon, volumeUnit()), 2);
             $('fuelType').value = entry.fuelType;
-            $('fuelLevel').value = entry.levelAfter;
+            $('fuelFull').checked = isFullTank(entry);
             $('fuelNotes').value = entry.notes;
             setHidden('fuelCancel', false);
             $('fuelForm').classList.add('edited');

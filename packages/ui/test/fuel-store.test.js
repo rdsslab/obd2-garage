@@ -42,6 +42,27 @@ test('FuelStore persists profiles, odometer and refuels, including currency', ()
     assert.ok(storage.getItem(FUEL_KEY));
 });
 
+test('refuels store the fullTank flag and legacy levels map to it', () => {
+    const store = new FuelStore(new MemoryStorage());
+    const p = store.saveProfile({ name: 'A', fuelType: 'gasoline', tankCapacity: 10, initialKm: 0 });
+
+    const full = store.saveFuel({ profileId: p.id, date: '2026-01-01', time: '08:00', km: 1000, gallons: 10, totalPaid: 50, fullTank: true });
+    assert.equal(full.fullTank, true);
+    assert.equal(full.levelAfter, 100);
+
+    const partial = store.saveFuel({ profileId: p.id, date: '2026-01-02', time: '08:00', km: 1200, gallons: 6, totalPaid: 30, fullTank: false });
+    assert.equal(partial.fullTank, false);
+
+    // Registro antiguo (solo levelAfter): 100 % cuenta como lleno, menos no.
+    const legacy = store.saveFuel({ profileId: p.id, date: '2026-01-03', time: '08:00', km: 1400, gallons: 8, totalPaid: 40, levelAfter: 100 });
+    assert.equal(legacy.fullTank, true);
+    const legacyPartial = store.saveFuel({ profileId: p.id, date: '2026-01-04', time: '08:00', km: 1600, gallons: 5, totalPaid: 25, levelAfter: 40 });
+    assert.equal(legacyPartial.fullTank, false);
+    // Sin ninguna pista (formato muy viejo) se asume lleno, como el formulario viejo.
+    const ancient = store.saveFuel({ profileId: p.id, date: '2026-01-05', time: '08:00', km: 1800, gallons: 9, totalPaid: 45 });
+    assert.equal(ancient.fullTank, true);
+});
+
 test('deleting a profile removes its odometer and fuel records', () => {
     const store = new FuelStore(new MemoryStorage());
     const a = store.saveProfile({ name: 'A', fuelType: 'type1', tankCapacity: 10, initialKm: 0 });

@@ -82,6 +82,13 @@ button, select, input { font: inherit; color: inherit; }
     opacity: .9;
 }
 
+/* App name + version on the start page */
+.app-meta {
+    display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+    margin: 0 0 12px; font-size: 1.05rem;
+}
+.app-meta .muted { font-size: .85rem; }
+
 /* Tabs: bottom bar on phones, top row on wide screens */
 .tabs {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; display: flex;

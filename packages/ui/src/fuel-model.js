@@ -1,10 +1,14 @@
 /**
  * Cálculos de odómetro y consumo de combustible (sin efectos secundarios).
  *
- * Convención acordada:
+ * Convención acordada (método de llenados completos, el mismo del taller,
+ * docs ARQUITECTURA_SAAS §4.4):
  *  - km/gal y moneda/km son las métricas correctas (no L/100 km).
- *  - Un tanqueo parcial se corrige como `galones / (nivel_después / 100)`:
- *    los galones que pusiste representan ese porcentaje de un tanque lleno.
+ *  - El consumo se calcula solo entre tanqueos con el tanque lleno: la
+ *    distancia entre dos llenados completos se divide entre todos los
+ *    galones bombeados en ese tramo (parciales incluidos). El primer
+ *    llenado completo sirve solo de referencia y los parciales posteriores
+ *    al último llenado quedan fuera hasta cerrar el siguiente tramo.
  *  - El km/gal "en vivo" no es un sensor de flujo: parte del histórico y se
  *    ajusta lo mínimo con velocidad, acelerador y estado del motor.
  */
@@ -67,13 +71,16 @@ export function deriveFuelFields({ totalPaid, gallons, pricePerGallon } = {}) {
     };
 }
 
-/** Galones "equivalentes a un tanque lleno" para un llenado parcial. */
-export function effectiveGallons(entry) {
-    const gal = toNumber(entry?.gallons, 0);
-    if (!(gal > 0)) return 0;
-    // Nivel 0 % no es válido como divisor; 5 % evita estimaciones absurdas.
-    const level = clamp(toNumber(entry?.levelAfter, 100) ?? 100, 5, 100);
-    return round(gal / (level / 100), 3);
+/**
+ * ¿El tanque quedó lleno en este tanqueo? El formulario marca un check;
+ * los registros antiguos se interpretan con el nivel guardado (>= 100 %
+ * cuenta como lleno, que era el valor por defecto del formulario viejo).
+ */
+export function isFullTank(entry) {
+    if (!entry) return false;
+    if (typeof entry.fullTank === 'boolean') return entry.fullTank;
+    const level = toNumber(entry.levelAfter, 100);
+    return level == null ? true : level >= 100;
 }
 
 /** Lectura del odómetro más cercana (antes o justo después) a una fecha. */
@@ -89,7 +96,13 @@ export function odometerAt(entries = [], when = 0, maxAgeMs = 7 * 24 * 3600 * 10
     return after && after.t - when <= maxAgeMs ? after.km : null;
 }
 
-/** Segmentos consecutivos entre tanqueos, con distancia y consumo del tramo. */
+/**
+ * Tramos de consumo entre llenados completos (método del taller): un tramo va
+ * de un tanqueo con tanque lleno al siguiente; los galones del tramo son
+ * todos los bombeados después del llenado inicial (parciales incluidos).
+ * El primer llenado completo solo sirve de referencia; los tanqueos con km
+ * faltante no pueden cerrar un tramo pero sí renuevan la referencia.
+ */
 export function fuelSegments(entries = [], { odometerEntries = [] } = {}) {
     const logs = entries
         .map(e => {
@@ -98,37 +111,48 @@ export function fuelSegments(entries = [], { odometerEntries = [] } = {}) {
                 entry: e,
                 t,
                 km: toNumber(e.km) ?? odometerAt(odometerEntries, t),
-                gallons: toNumber(e.gallons, 0),
-                effective: effectiveGallons(e),
+                gallons: toNumber(e.gallons, 0) || 0,
                 totalPaid: toNumber(e.totalPaid),
                 pricePerGallon: toNumber(e.pricePerGallon),
+                full: isFullTank(e),
             };
         })
         .filter(e => e.t > 0)
         .sort((a, b) => a.t - b.t);
 
     const out = [];
-    for (let i = 1; i < logs.length; i++) {
-        const prev = logs[i - 1];
-        const cur = logs[i];
-        if (!(cur.km > prev.km) || !(cur.effective > 0)) continue;
-        const distanceKm = round(cur.km - prev.km, 1);
-        const kmPerGal = distanceKm / cur.effective;
-        const paid = cur.totalPaid != null ? cur.totalPaid
-            : cur.pricePerGallon != null ? cur.pricePerGallon * cur.gallons : null;
-        out.push({
-            from: prev.entry,
-            to: cur.entry,
-            t: cur.t,
-            distanceKm,
-            gallons: cur.gallons,
-            effectiveGallons: cur.effective,
-            kmPerGal: round(kmPerGal, 3),
-            costPerKm: paid != null && paid > 0 ? round(paid / distanceKm, 4) : null,
-            pricePerGallon: cur.pricePerGallon,
-            totalPaid: cur.totalPaid,
-            levelAfter: toNumber(cur.entry.levelAfter, 100),
-        });
+    let start = null;        // último llenado completo con km utilizable
+    let gallons = 0;         // galones bombeados desde esa referencia
+    let paid = 0;            // dinero gastado en ese mismo tramo
+    for (const log of logs) {
+        if (start) {
+            gallons += log.gallons;
+            if (log.totalPaid != null && log.totalPaid > 0) paid += log.totalPaid;
+            else if (log.pricePerGallon != null) paid += log.pricePerGallon * log.gallons;
+        }
+        // Un llenado completo sin km utilizable (0 o vacío) no cierra el tramo
+        // ni renueva la referencia, pero sus galones sí cuentan en el tramo.
+        if (!log.full || log.km == null || !(log.km > 0)) continue;
+        if (start && log.km > start.km && gallons > 0) {
+            const distanceKm = round(log.km - start.km, 1);
+            const paidValue = paid > 0 ? round(paid) : null;
+            out.push({
+                from: start.entry,
+                to: log.entry,
+                t: log.t,
+                distanceKm,
+                gallons: round(gallons, 3),
+                effectiveGallons: round(gallons, 3),
+                kmPerGal: round(distanceKm / gallons, 3),
+                costPerKm: paidValue != null && paidValue > 0 ? round(paidValue / distanceKm, 4) : null,
+                pricePerGallon: log.pricePerGallon,
+                totalPaid: paidValue,
+                fullTank: true,
+            });
+        }
+        start = log;
+        gallons = 0;
+        paid = 0;
     }
     return out;
 }

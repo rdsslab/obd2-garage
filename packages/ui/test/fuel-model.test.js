@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    addMonthsTimestamp, deriveFuelFields, effectiveGallons, fuelMetrics, latestEffectiveKm, liveFuelEstimate, localDateTime,
+    addMonthsTimestamp, deriveFuelFields, fuelMetrics, isFullTank, latestEffectiveKm, liveFuelEstimate, localDateTime,
     maintenanceCost, maintenanceStatus,
 } from '../src/fuel-model.js';
 
@@ -19,22 +19,26 @@ test('deriveFuelFields fills whichever of total, gallons or price is missing', (
     assert.equal(deriveFuelFields({ totalPaid: 50, gallons: 10, pricePerGallon: 99 }).pricePerGallon, 5);
 });
 
-test('effectiveGallons corrects a partial fill using the level AFTER refuelling', () => {
-    assert.equal(effectiveGallons({ gallons: 10, levelAfter: 100 }), 10);
-    assert.equal(effectiveGallons({ gallons: 10, levelAfter: 50 }), 20);
-    assert.equal(effectiveGallons({ gallons: 10, levelAfter: 25 }), 40);
-    assert.equal(effectiveGallons({ gallons: 0, levelAfter: 50 }), 0);
+test('isFullTank reads the checkbox, legacy levels and defaults', () => {
+    assert.equal(isFullTank({ fullTank: true }), true);
+    assert.equal(isFullTank({ fullTank: false }), false);
+    // Registros antiguos: el nivel guardado decide (100 % era el valor por defecto).
+    assert.equal(isFullTank({ levelAfter: 100 }), true);
+    assert.equal(isFullTank({ levelAfter: 50 }), false);
+    assert.equal(isFullTank({}), true);
+    assert.equal(isFullTank(null), false);
 });
 
-test('fuelMetrics builds km/gal and money/km from consecutive refuels', () => {
+test('fuelMetrics builds km/gal and money/km between full fill-ups', () => {
     const logs = [
-        { date: '2026-01-01', time: '08:00', km: 1000, gallons: 10, totalPaid: 30, pricePerGallon: 3, levelAfter: 100 },
-        { date: '2026-01-02', time: '08:00', km: 1300, gallons: 12, totalPaid: 36, pricePerGallon: 3, levelAfter: 100 },
-        { date: '2026-01-03', time: '08:00', km: 1600, gallons: 10, totalPaid: 40, pricePerGallon: 4, levelAfter: 100 },
+        { date: '2026-01-01', time: '08:00', km: 1000, gallons: 10, totalPaid: 30, pricePerGallon: 3, fullTank: true },
+        { date: '2026-01-02', time: '08:00', km: 1300, gallons: 12, totalPaid: 36, pricePerGallon: 3, fullTank: true },
+        { date: '2026-01-03', time: '08:00', km: 1600, gallons: 10, totalPaid: 40, pricePerGallon: 4, fullTank: true },
     ];
     const m = fuelMetrics(logs);
     assert.equal(m.segments.length, 2);
     assert.equal(m.segments[0].distanceKm, 300);
+    assert.equal(m.segments[0].gallons, 12);
     assert.equal(m.segments[0].kmPerGal, 25);
     assert.equal(m.segments[0].costPerKm, 0.12);
     assert.equal(m.latestKmPerGal, 30);
@@ -42,14 +46,62 @@ test('fuelMetrics builds km/gal and money/km from consecutive refuels', () => {
     assert.equal(m.costPerKm, 0.1267);
 });
 
-test('a partial fill lowers the derived km/gal', () => {
+test('partial fill-ups only add gallons to the next full-tank span', () => {
+    const logs = [
+        { date: '2026-01-01', km: 1000, gallons: 10, totalPaid: 30, fullTank: true },
+        { date: '2026-01-02', km: 1150, gallons: 6, totalPaid: 18, fullTank: false },
+        { date: '2026-01-03', km: 1300, gallons: 12, totalPaid: 36, fullTank: true },
+    ];
+    const m = fuelMetrics(logs);
+    // Tramo 1000 → 1300 con 6 + 12 = 18 galones bombeados en el camino.
+    assert.equal(m.segments.length, 1);
+    assert.equal(m.segments[0].distanceKm, 300);
+    assert.equal(m.segments[0].gallons, 18);
+    assert.equal(m.segments[0].kmPerGal, 16.667);
+    assert.equal(m.segments[0].totalPaid, 54);
+    assert.equal(m.segments[0].costPerKm, 0.18);
+});
+
+test('entries before the first full fill-up and trailing partials stay out of the metrics', () => {
+    const logs = [
+        { date: '2026-01-01', km: 900, gallons: 5, totalPaid: 15, fullTank: false },
+        { date: '2026-01-02', km: 1000, gallons: 10, totalPaid: 30, fullTank: true },
+        { date: '2026-01-03', km: 1200, gallons: 8, totalPaid: 24, fullTank: false },
+    ];
+    const m = fuelMetrics(logs);
+    assert.equal(m.segments.length, 0);
+});
+
+test('legacy entries without the checkbox keep working through the stored level', () => {
     const logs = [
         { date: '2026-01-01', km: 1000, gallons: 10, totalPaid: 30, levelAfter: 100 },
         { date: '2026-01-02', km: 1300, gallons: 12, totalPaid: 36, levelAfter: 50 },
+        { date: '2026-01-03', km: 1600, gallons: 11, totalPaid: 33, levelAfter: 100 },
     ];
     const m = fuelMetrics(logs);
-    assert.equal(m.segments[0].effectiveGallons, 24);
-    assert.equal(m.segments[0].kmPerGal, 12.5);
+    // El parcial (nivel 50 %) ya no se corrige por porcentaje: sus galones
+    // entran tal cual al tramo que cierra el siguiente llenado completo
+    // (1000 → 1600 con 12 + 11 = 23 galones).
+    assert.equal(m.segments.length, 1);
+    assert.equal(m.segments[0].distanceKm, 600);
+    assert.equal(m.segments[0].gallons, 23);
+    assert.equal(m.segments[0].kmPerGal, 26.087);
+    assert.equal(m.segments[0].totalPaid, 69);
+});
+
+test('a full fill-up without usable odometer keeps its gallons in the current span', () => {
+    const logs = [
+        { date: '2026-01-01', km: 1000, gallons: 10, totalPaid: 30, fullTank: true },
+        { date: '2026-01-02', km: 0, gallons: 8, totalPaid: 24, fullTank: true },   // km inválido
+        { date: '2026-01-03', km: 1300, gallons: 9, totalPaid: 27, fullTank: true },
+    ];
+    const m = fuelMetrics(logs);
+    assert.equal(m.segments.length, 1);
+    // El tramo sigue partiendo del llenado del 01-01: los 8 galones del
+    // llenado sin km cuentan dentro del tramo 1000 → 1300.
+    assert.equal(m.segments[0].distanceKm, 300);
+    assert.equal(m.segments[0].gallons, 17);
+    assert.equal(m.segments[0].kmPerGal, 17.647);
 });
 
 test('live estimate adjusts the base economy minimally and handles engine states', () => {
