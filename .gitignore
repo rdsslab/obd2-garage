@@ -10,6 +10,8 @@ dtc_report_*.html
 dtc_*.json
 dtc_*.log
 apps/pwa/dist/
+# Documentos privados de negocio (planes, marketing, ventas): nunca se comitean
+private/
 logs/
 firmware/*/.pio/
 firmware/*/.vscode/
