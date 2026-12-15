@@ -290,9 +290,11 @@
         <form id="fuelForm" class="settings-grid fuel-form">
           <div class="field"><span data-i18n="common.km">Kilometraje</span> <span id="fuelKmUnit" class="muted"></span>
             <div class="row">
-              <input id="fuelKm" type="number" min="0" step="1" inputmode="numeric" required>
+              <input id="fuelKm" type="number" min="0" step="1" inputmode="numeric">
               <button type="button" id="fuelUseKm" class="btn ghost" data-i18n="fuel.useCurrentKm" data-i18n-title="fuel.useCurrentKm" title="Usar km actual">Usar actual</button>
+              <button type="button" id="fuelUseEstimate" class="btn ghost" hidden></button>
             </div>
+            <small class="muted" data-i18n="fuel.kmOptional">Opcional: si no anotaste el km, déjalo vacío.</small>
           </div>
           <label class="field"><span data-i18n="fuel.totalPaid">Total pagado</span>
             <input id="fuelTotal" type="number" min="0" step="0.01" inputmode="decimal" required></label>

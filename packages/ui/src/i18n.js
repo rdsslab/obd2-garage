@@ -522,6 +522,8 @@ const DICT = {
     'fuel.levelHint': ['El consumo se calcula entre tanqueadas con el tanque lleno: marca el check solo cuando llenaste el tanque hasta el tope. Los llenados parciales suman sus galones al siguiente tramo.', 'Consumption is calculated between full-tank fill-ups: tick the box only when you filled the tank to the top. Partial fill-ups add their gallons to the next span.'],
     'fuel.autoHint': ['Ingresa total pagado y volumen; el precio se calcula solo.', 'Enter total paid and volume; price is calculated automatically.'],
     'fuel.useCurrentKm': ['Usar actual', 'Use current'],
+    'fuel.useEstimateKm': ['Usar km estimado: {km}', 'Use estimated km: {km}'],
+    'fuel.kmOptional': ['Opcional: si no anotaste el km, déjalo vacío. Sus galones y su costo sí cuentan en el próximo tramo; puedes completarlo después editándola.', 'Optional: if you did not note the odometer, leave it empty. Its gallons and cost still count in the next span; you can complete it later by editing the entry.'],
     'fuel.dateTimeTitle': ['Fecha y hora (por defecto la local)', 'Date and time (local by default)'],
     'fuel.liveTitle': ['Economía en vivo (estimada)', 'Live economy (estimate)'],
     'fuel.liveHint': ['Estimación a partir del histórico de tanqueos y velocidad, acelerador y estado del motor. No es un sensor de flujo.', 'Estimate from refuel history plus speed, throttle and engine state. Not a fuel-flow sensor.'],

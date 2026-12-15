@@ -83,11 +83,15 @@ export function isFullTank(entry) {
     return level == null ? true : level >= 100;
 }
 
-/** Lectura del odómetro más cercana (antes o justo después) a una fecha. */
+/**
+ * Lectura del odómetro más cercana (antes o justo después) a una fecha.
+ * Las lecturas sin km (o 0, que nunca es una lectura real) se ignoran: un
+ * tanqueo sin km no aporta referencia de distancia.
+ */
 export function odometerAt(entries = [], when = 0, maxAgeMs = 7 * 24 * 3600 * 1000) {
     const list = entries
         .map(e => ({ e, t: entryTimestamp(e), km: toNumber(e.km) }))
-        .filter(x => x.t && x.km != null)
+        .filter(x => x.t && x.km != null && x.km > 0)
         .sort((a, b) => a.t - b.t);
     if (!list.length) return null;
     const before = list.filter(x => x.t <= when).pop();
@@ -168,11 +172,12 @@ export function latestEffectiveKm(profile = null, fuelEntries = [], manualEntrie
         .sort((a, b) => b.t - a.t)[0] || null;
     // En empate de fecha/hora: manual > mantenimiento > tanqueo.
     const priority = { manual: 3, maintenance: 2, fuel: 1 };
+    const hasKm = (x) => x.km != null && x.km > 0;   // 0 o sin dato no cuenta
     const candidates = [
         latest(fuelEntries, 'fuel'),
         latest(manualEntries, 'manual'),
         latest(maintenanceEntries, 'maintenance'),
-    ].filter(Boolean);
+    ].filter(Boolean).filter(hasKm);
     candidates.sort((a, b) => (b.t - a.t) || ((priority[b.source] || 0) - (priority[a.source] || 0)));
     const chosen = candidates[0];
     if (!chosen) {

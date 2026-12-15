@@ -10,7 +10,7 @@ import { getLang, onLang, t } from './i18n.js';
 import { EXPENSE_CATEGORIES, FuelStore, FUEL_KEY, newId } from './fuel-store.js';
 import {
     clamp, deriveFuelFields, entryTimestamp, fuelMetrics, isFullTank, latestEffectiveKm,
-    liveFuelEstimate, localDateTime, maintenanceCost, maintenanceStatus, round, toNumber,
+    liveFuelEstimate, localDateTime, maintenanceCost, maintenanceStatus, odometerAt, round, toNumber,
 } from './fuel-model.js';
 import {
     consumptionFromKmPerUsGallon, consumptionLabelKey,
@@ -417,6 +417,52 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     });
 
     // ── Tanqueos ─────────────────────────────────────────────
+    // El km se autorrellena solo con la fecha de hoy: si el usuario cambia la
+    // fecha a una factura vieja, el km actual sería un dato falso, así que se
+    // vacía (salvo que lo haya escrito a mano) y se ofrece el km estimado del
+    // odómetro más cercano a esa fecha.
+    let kmAutoFilled = false;
+
+    function fillKmFromCurrent() {
+        $('fuelKm').value = fromKm(currentKm().km, distanceUnit()) ?? '';
+        kmAutoFilled = $('fuelKm').value !== '';
+    }
+
+    function updateKmEstimate() {
+        const btn = $('fuelUseEstimate');
+        if (!btn) return;
+        const typed = $('fuelKm').value.trim() !== '';
+        const at = entryTimestamp({ date: $('fuelDate').value, time: $('fuelTime').value || '00:00' });
+        // Ventana amplia (30 días) porque las facturas atrasadas suelen ser de
+        // días anteriores; sin odómetro cerca, no se sugiere nada.
+        const estimate = odometerAt(store.odometer(activeId() || '__none__'), at, 30 * 24 * 3600 * 1000);
+        if (!typed && estimate) {
+            btn.hidden = false;
+            btn.textContent = t('fuel.useEstimateKm', { km: fmtDistance(estimate, 0) });
+            btn.onclick = () => {
+                $('fuelKm').value = fromKm(estimate, distanceUnit()) ?? '';
+                kmAutoFilled = false;
+                updateKmEstimate();
+            };
+        } else {
+            btn.hidden = true;
+            btn.onclick = null;
+        }
+    }
+
+    $('fuelKm')?.addEventListener('input', () => { kmAutoFilled = false; updateKmEstimate(); });
+    $('fuelDate')?.addEventListener('change', () => {
+        // Al moverse a una fecha distinta de hoy, un km autorrellenado sería
+        // información falsa: se vacía y se pasa a la sugerencia.
+        const today = localDateTime().date;
+        if ($('fuelDate').value !== today && kmAutoFilled) {
+            $('fuelKm').value = '';
+            kmAutoFilled = false;
+        }
+        updateKmEstimate();
+    });
+    $('fuelTime')?.addEventListener('change', updateKmEstimate);
+
     function resetFuelForm() {
         const now = localDateTime();
         const latest = metrics.latestPricePerGallon ?? store.fuelLogs(activeId() || '__none__')[0]?.pricePerGallon;
@@ -425,7 +471,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         touchedFuel = new Set();
         $('fuelDate').value = now.date;
         $('fuelTime').value = now.time;
-        $('fuelKm').value = fromKm(currentKm().km, distanceUnit()) ?? '';
+        fillKmFromCurrent();
         $('fuelTotal').value = '';
         $('fuelGallons').value = '';
         $('fuelPrice').value = displayPrice != null ? fmtNum(displayPrice, 2) : '';
@@ -434,9 +480,10 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         $('fuelNotes').value = '';
         setHidden('fuelCancel', true);
         $('fuelForm').classList.remove('edited');
+        updateKmEstimate();
     }
 
-    $('fuelUseKm')?.addEventListener('click', () => { $('fuelKm').value = fromKm(currentKm().km, distanceUnit()) ?? ''; });
+    $('fuelUseKm')?.addEventListener('click', () => { fillKmFromCurrent(); updateKmEstimate(); });
 
     function autoFuel(source) {
         touchedFuel.add(source);
@@ -517,6 +564,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             if (!entry) return;
             editingFuel = entry.id;
             touchedFuel = new Set(['total', 'gallons', 'price']);
+            kmAutoFilled = false;   // el km cargado es dato real de la entrada
             renderFuelEntryTypeOptions(entry.fuelType);
             $('fuelDate').value = entry.date;
             $('fuelTime').value = entry.time;
@@ -530,6 +578,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             setHidden('fuelCancel', false);
             $('fuelForm').classList.add('edited');
             renderFuel();
+            updateKmEstimate();
         } else if (del && confirm(t('common.confirmDelete'))) {
             store.deleteFuel(del.dataset.delFuel);
             resetFuelForm();

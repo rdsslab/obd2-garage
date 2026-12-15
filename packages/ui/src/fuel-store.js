@@ -168,6 +168,10 @@ const normalizeFuel = (e = {}) => {
     const fullTank = typeof e.fullTank === 'boolean' ? e.fullTank : (legacyLevel == null ? true : legacyLevel >= 100);
     return {
         ...normalizeEntry(e),
+        // Un tanqueo puede guardarse sin kilometraje (facturas viejas): se
+        // conserva como «sin dato», nunca como 0, para que ningún filtro lo
+        // confunda con una lectura real de 0 km.
+        km: e.km == null || e.km === '' || !(Number(e.km) > 0) ? null : Number(e.km),
         gallons: Number(gallons) || 0,
         volumeMl: Number(e.volumeMl) || Number(gallons) * 3785.411784,
         totalPaid: Number(e.totalPaid) || 0,

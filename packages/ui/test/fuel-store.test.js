@@ -63,6 +63,33 @@ test('refuels store the fullTank flag and legacy levels map to it', () => {
     assert.equal(ancient.fullTank, true);
 });
 
+test('a refuel can be saved without odometer and it persists as "no data", not 0', () => {
+    const store = new FuelStore(new MemoryStorage());
+    const p = store.saveProfile({ name: 'A', fuelType: 'gasoline', tankCapacity: 10, initialKm: 0 });
+
+    const saved = store.saveFuel({ profileId: p.id, date: '2026-01-01', time: '08:00', gallons: 8, totalPaid: 40 });
+    assert.equal(saved.km, null);
+
+    // Un 0 escrito tampoco es una lectura real: se normaliza a «sin dato».
+    const zero = store.saveFuel({ profileId: p.id, date: '2026-01-02', time: '08:00', km: 0, gallons: 8, totalPaid: 40 });
+    assert.equal(zero.km, null);
+
+    // Y sobrevive a la recarga desde almacenamiento.
+    const reloaded = new FuelStore(store.storage);
+    const logs = reloaded.fuelLogs(p.id);
+    assert.equal(logs[0].km, null);
+    assert.equal(logs[1].km, null);
+
+    // Las métricas siguen funcionando: la entrada sin km no rompe el tramo.
+    const withKm = store.saveFuel({ profileId: p.id, date: '2026-01-03', time: '08:00', km: 1500, gallons: 10, totalPaid: 50, fullTank: true });
+    assert.equal(withKm.km, 1500);
+    const first = store.saveFuel({ profileId: p.id, date: '2026-01-01', time: '07:00', km: 1000, gallons: 10, totalPaid: 50, fullTank: true });
+    assert.equal(first.km, 1000);
+    const m = fuelMetrics(store.fuelLogs(p.id));
+    assert.equal(m.segments[0].gallons, 26);   // 8 + 8 + 10 del camino
+    assert.equal(m.segments[0].distanceKm, 500);
+});
+
 test('deleting a profile removes its odometer and fuel records', () => {
     const store = new FuelStore(new MemoryStorage());
     const a = store.saveProfile({ name: 'A', fuelType: 'type1', tankCapacity: 10, initialKm: 0 });

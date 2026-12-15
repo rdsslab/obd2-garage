@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     addMonthsTimestamp, deriveFuelFields, fuelMetrics, isFullTank, latestEffectiveKm, liveFuelEstimate, localDateTime,
-    maintenanceCost, maintenanceStatus,
+    maintenanceCost, maintenanceStatus, odometerAt,
 } from '../src/fuel-model.js';
 
 test('deriveFuelFields fills whichever of total, gallons or price is missing', () => {
@@ -102,6 +102,41 @@ test('a full fill-up without usable odometer keeps its gallons in the current sp
     assert.equal(m.segments[0].distanceKm, 300);
     assert.equal(m.segments[0].gallons, 17);
     assert.equal(m.segments[0].kmPerGal, 17.647);
+});
+
+test('refuels saved without odometer (km null) behave the same as km 0', () => {
+    const logs = [
+        { date: '2026-01-01', km: 1000, gallons: 10, totalPaid: 30, fullTank: true },
+        { date: '2026-01-02', km: null, gallons: 8, totalPaid: 24, fullTank: true },
+        { date: '2026-01-03', km: 1300, gallons: 9, totalPaid: 27, fullTank: true },
+    ];
+    const m = fuelMetrics(logs);
+    assert.equal(m.segments.length, 1);
+    assert.equal(m.segments[0].gallons, 17);
+    assert.equal(m.segments[0].from.km, 1000);
+    assert.equal(m.segments[0].to.km, 1300);
+});
+
+test('latestEffectiveKm ignores refuels without odometer (km null or 0)', () => {
+    const profile = { initialKm: 1000 };
+    // El tanqueo más reciente no tiene km: el vigente sigue siendo el anterior.
+    const fuel = [
+        { date: '2026-01-01', time: '08:00', km: 1300 },
+        { date: '2026-01-03', time: '08:00', km: null },
+    ];
+    assert.equal(latestEffectiveKm(profile, fuel).km, 1300);
+    assert.equal(latestEffectiveKm(profile, fuel).source, 'fuel');
+    // Un 0 tampoco es lectura real.
+    assert.equal(latestEffectiveKm(profile, [{ date: '2026-01-04', km: 0 }]).km, 1000);
+});
+
+test('odometerAt ignores readings of 0 km', () => {
+    const entries = [
+        { date: '2026-01-01', km: 0 },
+        { date: '2026-01-02', km: 1200 },
+    ];
+    assert.equal(odometerAt(entries, Date.parse('2026-01-05T00:00:00')), 1200);
+    assert.equal(odometerAt([{ date: '2026-01-01', km: 0 }], Date.parse('2026-01-02T00:00:00')), null);
 });
 
 test('live estimate adjusts the base economy minimally and handles engine states', () => {
