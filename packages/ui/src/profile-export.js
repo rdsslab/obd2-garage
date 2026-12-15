@@ -8,6 +8,7 @@
  */
 import { fuelMetrics, isFullTank, latestEffectiveKm, maintenanceCost, maintenanceStatus } from './fuel-model.js';
 import { getLang, t } from './i18n.js';
+import { dateTime, day } from './time-format.js';
 import {
     consumptionFromKmPerUsGallon, fromKm, fromUsGallons, priceFromUsGallon, shortUnitLabel,
 } from './units.js';
@@ -170,7 +171,7 @@ function dtcTable(read) {
         d.milOn ? t('dtc.mil') : '—',
         d.detail || '—',
     ]);
-    return `<details><summary>${esc(new Date(read.createdAt).toLocaleString())} · ${esc(read.source || t('export.dtcRead'))} · ${read.dtcs.length} ${esc(t('export.codes'))}</summary>
+    return `<details><summary>${esc(dateTime(read.createdAt))} · ${esc(read.source || t('export.dtcRead'))} · ${read.dtcs.length} ${esc(t('export.codes'))}</summary>
         ${table([t('export.code'), t('export.description'), t('export.status'), 'MIL', t('export.detail')], rows)}
         ${read.errors?.length ? `<p class="muted">${esc(t('export.errors'))}: ${esc(read.errors.join(' · '))}</p>` : ''}
     </details>`;
@@ -209,7 +210,7 @@ function renderHtml(data) {
         const kmPerDisplay = fromKm(1, settings.distanceUnit) || 1;
         return `${data.currency} ${num(costPerKm / kmPerDisplay, d)}/${shortUnitLabel(settings.distanceUnit)}`;
     };
-    const when = (e) => `${e.date || ''} ${e.time || ''}`.trim() || (e.createdAt ? new Date(e.createdAt).toLocaleString() : '—');
+    const when = (e) => `${e.date || ''} ${e.time || ''}`.trim() || (e.createdAt ? dateTime(e.createdAt) : '—');
     const profileRows = p ? [
         [label('profile.title'), p.name],
         [label('fuel.fuelType'), fuelName(p.fuelType)],
@@ -230,7 +231,7 @@ function renderHtml(data) {
     ];
     const kmRows = data.manualKm.map(e => [when(e), dist(e.km, 0), e.notes || '—']);
     const fuelRows = data.refuels.map(e => [
-        when(e), dist(e.km, 0), vol(e.gallons, 2), money(e.totalPaid),
+        when(e), dist(e.km, 0), vol(e.gallons, 3), money(e.totalPaid),
         price(e.pricePerGallon), t(isFullTank(e) ? 'fuel.fullTankShort' : 'fuel.partialShort'), fuelName(e.fuelType), e.notes || '—',
     ]);
     const maintRows = (data.maintenance || []).map(e => {
@@ -244,7 +245,7 @@ function renderHtml(data) {
             e.durationKm ? dist(e.durationKm, 0) : '—',
             e.intervalMonths ? t('maint.monthsShort', { n: e.intervalMonths }) : '—',
             st.dueKm ? dist(st.dueKm, 0) : '—',
-            st.dueAt ? new Date(st.dueAt).toLocaleDateString(getLang()) : '—',
+            st.dueAt ? day(st.dueAt) : '—',
             status,
             money(maintenanceCost(e)),
             e.alertEnabled ? t('common.yes') : t('common.no'),
@@ -257,7 +258,7 @@ function renderHtml(data) {
         money(e.amount), e.vendor || '—', e.notes || '—',
     ]);
     const anomalyRows = (data.anomalies || []).map(e => [
-        new Date(e.createdAt).toLocaleString(),
+        dateTime(e.createdAt),
         i18nOr(`anomaly.rule.${e.rule}`, e.rule || '—'),
         i18nOr(`anomaly.severity.${e.severity}`, e.severity || '—'),
         e.value == null ? '—' : String(e.value),
@@ -266,7 +267,7 @@ function renderHtml(data) {
     const ecu = data.ecuHistory[0];
     const ecuRows = (ecu?.entries || []).map(e => [e.name, e.text || (e.empty ? t('ecu.notProgrammed') : '—'), e.hex || '—']);
     const recRows = (list) => list.map(tr => [
-        tr.startedAt ? new Date(tr.startedAt).toLocaleString() : tr.id,
+        tr.startedAt ? dateTime(tr.startedAt) : tr.id,
         `${tr.samples ?? '—'} ${label('export.samples')}`,
         tr.bytes != null ? `${Math.round(tr.bytes / 1024)} KB` : '—',
         tr.csv != null ? label('export.csvIncluded') : (tr.csvError ? label('export.csvUnavailable') : (tr.records ? `${tr.records.length} ${label('export.samples')}` : '—')),
@@ -288,7 +289,7 @@ summary{cursor:pointer;font-weight:600}.muted,.empty{color:#5b6b7b}.head{display
 </style></head><body>
 <div class="head"><h1>${esc(t('export.title'))} — ${esc(p?.name || t('fuel.noProfiles'))}</h1>
 <button onclick="print()">${esc(t('export.print'))}</button></div>
-<p class="muted">${esc(t('export.generated'))}: ${esc(new Date(data.generatedAt).toLocaleString())} · ${esc(data.currency)}</p>
+<p class="muted">${esc(t('export.generated'))}: ${esc(dateTime(data.generatedAt))} · ${esc(data.currency)}</p>
 ${section(label('profile.title'), table([label('export.field'), label('export.value')], profileRows))}
 ${section(label('profile.currentTitle'), `<p><strong>${dist(data.currentKm.km, 0)}</strong> · ${esc(sourceLabel)}</p>`)}
 ${section(label('fuel.metricsTitle'), table([label('export.field'), label('export.value'), label('export.detail')], metricRows))}
@@ -298,7 +299,7 @@ ${section(label('expense.title'), table([label('common.date'), label('expense.ca
 ${section(label('maint.title'), table([label('common.date'), label('maint.type'), label('common.km'), label('maint.interval'), label('maint.months'), label('maint.dueKm'), label('maint.dueAt'), label('maint.status'), label('maint.totalCost'), label('maint.alert'), label('maint.partNumber'), label('common.notes')], maintRows))}
 ${section(label('export.dtcs'), data.dtcHistory.length ? data.dtcHistory.map(dtcTable).join('') : `<p class="empty">${esc(t('export.noData'))}</p>`)}
 ${section(label('export.anomalies'), table([label('common.date'), label('anomaly.rule'), label('anomaly.severity'), label('export.value'), label('anomaly.message')], anomalyRows))}
-${section(label('export.ecu'), ecu ? `<p class="muted">${esc(new Date(ecu.createdAt).toLocaleString())}${ecu.profile?.name ? ` · ${esc(ecu.profile.name)} — ${esc(ecu.profile.vehicle)}` : ''}</p>${table([label('export.field'), label('export.value'), 'HEX'], ecuRows)}` : `<p class="empty">${esc(t('export.noData'))}</p>`)}
+${section(label('export.ecu'), ecu ? `<p class="muted">${esc(dateTime(ecu.createdAt))}${ecu.profile?.name ? ` · ${esc(ecu.profile.name)} — ${esc(ecu.profile.vehicle)}` : ''}</p>${table([label('export.field'), label('export.value'), 'HEX'], ecuRows)}` : `<p class="empty">${esc(t('export.noData'))}</p>`)}
 ${section(label('export.recordings'), `<h3>${esc(t('export.localRecordings'))}</h3>${table([label('common.date'), label('export.samples'), label('export.size'), label('export.detail')], recRows(data.recordings.local))}
 <h3>${esc(t('export.serverRecordings'))}</h3>${table([label('common.date'), label('export.samples'), label('export.size'), label('export.detail')], recRows(data.recordings.server))}
 <p class="hint">${esc(t('export.csvNote'))}</p>`)}

@@ -10,8 +10,9 @@ import { getLang, onLang, t } from './i18n.js';
 import { EXPENSE_CATEGORIES, FuelStore, FUEL_KEY, newId } from './fuel-store.js';
 import {
     clamp, deriveFuelFields, entryTimestamp, fuelMetrics, isFullTank, latestEffectiveKm,
-    liveFuelEstimate, localDateTime, maintenanceCost, maintenanceStatus, odometerAt, round, toNumber,
+    localDateTime, maintenanceCost, maintenanceStatus, odometerAt, round, toNumber,
 } from './fuel-model.js';
+import { dateTime, day } from './time-format.js';
 import {
     consumptionFromKmPerUsGallon, consumptionLabelKey,
     fromKm, fromUsGallons, KM_PER_MILE, priceFromUsGallon, priceToUsGallon,
@@ -144,7 +145,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     };
     const categoryLabel = (code) => i18nOr(`maint.category.${code}`, code);
     const expenseLabel = (code) => i18nOr(`expense.category.${code}`, code);
-    const when = (e) => `${e.date || ''} ${e.time || ''}`.trim() || (entryTimestamp(e) ? new Date(entryTimestamp(e)).toLocaleString() : '');
+    const when = (e) => `${e.date || ''} ${e.time || ''}`.trim() || dateTime(entryTimestamp(e));
     const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
     const setHidden = (id, hidden) => { const el = $(id); if (el) el.hidden = hidden; };
     const fillSelect = (id, items, selected, labelFn) => {
@@ -493,7 +494,9 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             pricePerGallon: touchedFuel.has('price') ? $('fuelPrice').value : null,
         });
         if (!touchedFuel.has('total') && derived.totalPaid != null) $('fuelTotal').value = fmtNum(derived.totalPaid, 2);
-        if (!touchedFuel.has('gallons') && derived.gallons != null) $('fuelGallons').value = fmtNum(derived.gallons, 2);
+        // Galones con 3 decimales: es la precisión que marcan los surtidores
+        // (Ecuador y varios países de la región).
+        if (!touchedFuel.has('gallons') && derived.gallons != null) $('fuelGallons').value = fmtNum(derived.gallons, 3);
         if (!touchedFuel.has('price') && derived.pricePerGallon != null) $('fuelPrice').value = fmtNum(derived.pricePerGallon, 2);
     }
     for (const [id, key] of [['fuelTotal', 'total'], ['fuelGallons', 'gallons'], ['fuelPrice', 'price']]) {
@@ -508,7 +511,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             const economy = seg ? fmtConsumption(seg.kmPerGal, 1) : '';
             return `<article class="fuel-item${editingFuel === e.id ? ' edited' : ''}">
               <div class="info"><strong>${esc(when(e))} · ${esc(fmtDistance(e.km, 0))}</strong>
-                <small>${esc(fmtVolume(e.gallons, 2))} · ${esc(money(e.totalPaid))} · ${esc(fmtPrice(e.pricePerGallon, 2))} · ${esc(typeLabel(e.fuelType))} · ${esc(t(isFullTank(e) ? 'fuel.fullTankShort' : 'fuel.partialShort'))}</small>
+                <small>${esc(fmtVolume(e.gallons, 3))} · ${esc(money(e.totalPaid))} · ${esc(fmtPrice(e.pricePerGallon, 2))} · ${esc(typeLabel(e.fuelType))} · ${esc(t(isFullTank(e) ? 'fuel.fullTankShort' : 'fuel.partialShort'))}</small>
                 ${economy ? `<small>${esc(economy)}${seg.costPerKm != null ? ` · ${esc(fmtCostPerDistance(seg.costPerKm, 2))}` : ''}</small>` : ''}
                 ${e.notes ? `<small>${esc(e.notes)}</small>` : ''}</div>
               <button type="button" class="btn ghost" data-edit-fuel="${esc(e.id)}">${esc(t('common.edit'))}</button>
@@ -552,7 +555,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             resetFuelForm();
             refresh();
             toast(t('common.saved'));
-            onLog(`Tanqueo guardado: ${fmtVolume(data.gallons, 2)}`);
+            onLog(`Tanqueo guardado: ${fmtVolume(data.gallons, 3)}`);
         } catch (err) { toast(err.message); }
     });
     $('fuelCancel')?.addEventListener('click', resetFuelForm);
@@ -570,7 +573,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             $('fuelTime').value = entry.time;
             $('fuelKm').value = fromKm(entry.km, distanceUnit()) ?? '';
             $('fuelTotal').value = fmtNum(entry.totalPaid, 2);
-            $('fuelGallons').value = fmtNum(fromUsGallons(entry.gallons, volumeUnit()), 2);
+            $('fuelGallons').value = fmtNum(fromUsGallons(entry.gallons, volumeUnit()), 3);
             $('fuelPrice').value = fmtNum(priceFromUsGallon(entry.pricePerGallon, volumeUnit()), 2);
             $('fuelType').value = entry.fuelType;
             $('fuelFull').checked = isFullTank(entry);
@@ -588,6 +591,17 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     });
 
     // ── Otros gastos ─────────────────────────────────────────
+    // vive en un modal abierto desde Mantenimiento (antes estaba en
+    // Combustible como tarjeta más).
+    $('expenseOpen')?.addEventListener('click', () => {
+        renderExpense();
+        $('expenseDialog')?.showModal();
+    });
+    $('expenseClose')?.addEventListener('click', () => {
+        resetExpenseForm();
+        $('expenseDialog')?.close();
+    });
+
     function resetExpenseForm() {
         const now = localDateTime();
         editingExpense = null;
@@ -715,7 +729,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             if (e.intervalMonths) interval.push(t('maint.monthsShort', { n: e.intervalMonths }));
             const due = [];
             if (st.dueKm) due.push(`${t('maint.dueKm')} ${fmtDistance(st.dueKm, 0)}`);
-            if (st.dueAt) due.push(`${t('maint.dueAt')} ${new Date(st.dueAt).toLocaleDateString(getLang())}`);
+            if (st.dueAt) due.push(`${t('maint.dueAt')} ${day(st.dueAt)}`);
             const cost = maintenanceCost(e);
             return `<article class="fuel-item${editingMaint === e.id ? ' edited' : ''}">
               <div class="info"><strong>${esc(when(e))} · ${esc(maintTypeLabel(e.type))}</strong>
@@ -745,7 +759,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             const badgeText = st.state === 'due' ? t('maint.status.due') : t('maint.status.soon');
             const details = [];
             if (st.dueKm) details.push(`${t('maint.dueKm')} ${fmtDistance(st.dueKm, 0)}`);
-            if (st.dueAt) details.push(`${t('maint.dueAt')} ${new Date(st.dueAt).toLocaleDateString(getLang())}`);
+            if (st.dueAt) details.push(`${t('maint.dueAt')} ${day(st.dueAt)}`);
             if (st.overdueKm > 0) details.push(t('maint.overdueUnit', { n: fmtNum(fromKm(st.overdueKm, distanceUnit()), 0), unit: distanceShort() }));
             else if (st.leftKm != null) details.push(t('maint.dueInUnit', { n: fmtNum(fromKm(st.leftKm, distanceUnit()), 0), unit: distanceShort() }));
             if (st.overdueDays > 0) details.push(t('maint.overdueDays', { n: st.overdueDays }));
@@ -775,7 +789,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             const overdue = st.overdueKm > 0
                 ? t('maint.overdueUnit', { n: fmtNum(fromKm(st.overdueKm, distanceUnit()), 0), unit: distanceShort() })
                 : t('maint.overdueDays', { n: st.overdueDays });
-            const dueAt = st.dueKm ? fmtDistance(st.dueKm, 0) : new Date(st.dueAt).toLocaleDateString(getLang());
+            const dueAt = st.dueKm ? fmtDistance(st.dueKm, 0) : day(st.dueAt);
             pushAlert({
                 id: `maint-${e.id}`,
                 severity: 'warning',
@@ -1073,10 +1087,13 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         const economy = consumptionFromKmPerUsGallon(metrics.kmPerGal ?? metrics.latestKmPerGal, consumptionUnit());
         historyGauge.update({ value: economy, min: 0, max: gaugeMax(economy), unit: consumptionLabel(), label: t('fuel.avg'), invert: consumptionInverted() });
         setText('fuelHistoryInfo', t('fuel.historyInfo', { n: metrics.count, s: metrics.segments.length }));
+        // El gráfico dibuja los valores en la unidad seleccionada: se rotula
+        // para que no quede solo un número sin unidades.
+        setText('fuelHistoryUnit', consumptionLabel());
         const rows = metrics.latest ? [
             [t('fuel.last'), fmtConsumption(metrics.latest.kmPerGal, 1)],
             [t('fuel.distance'), fmtDistance(metrics.latest.distanceKm, 0)],
-            [t('fuel.effectiveGal'), fmtVolume(metrics.latest.effectiveGallons, 2)],
+            [t('fuel.effectiveGal'), fmtVolume(metrics.latest.effectiveGallons, 3)],
             [t('fuel.paid'), money(metrics.latest.totalPaid ?? metrics.latest.pricePerGallon * metrics.latest.gallons)],
         ] : [];
         $('fuelHistoryDetails').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
@@ -1147,31 +1164,34 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         ctx.textAlign = 'left';
     }
 
+    // «Economía en vivo» se sustituyó por el consumo calculado con los
+    // tanqueos: sin muestras del sensor, sin correcciones por velocidad.
+    // Se refresca con cada lectura solo para mantener el panel al día si
+    // cambian los datos (por ejemplo al guardar un tanqueo).
     function onLive(nextSample) {
         if (nextSample) sample = nextSample;
-        if (!sample) {
-            liveGauge.update({ value: null, max: 60, unit: consumptionLabel(), label: t('fuel.avg'), invert: consumptionInverted() });
-            setText('fuelLiveInfo', t('fuel.liveWaiting'));
-            $('fuelLiveDetails').innerHTML = '';
-            return;
-        }
-        const est = liveFuelEstimate(sample, metrics);
-        const reasons = {
-            'no-history': 'fuel.liveNoHistory',
-            stopped: 'fuel.liveStopped',
-            'fuel-cut': 'fuel.liveFuelCut',
-            idle: 'fuel.liveIdle',
-        };
-        setText('fuelLiveInfo', reasons[est.reason] ? t(reasons[est.reason])
-            : `${fmtNum(est.speed, 0)} km/h · ${fmtNum(est.throttle, 0)} % · ×${fmtNum(est.factor, 2)}`);
-        const display = est.kmPerGal != null ? consumptionFromKmPerUsGallon(est.kmPerGal, consumptionUnit()) : null;
+        setText('fuelLiveInfo', t('fuel.historyInfo', { n: metrics.count, s: metrics.segments.length }));
+        const latest = metrics.latest;
+        const display = consumptionFromKmPerUsGallon(latest?.kmPerGal ?? metrics.kmPerGal, consumptionUnit());
         const avgDisplay = consumptionFromKmPerUsGallon(metrics.kmPerGal, consumptionUnit());
-        liveGauge.update({ value: display, min: 0, max: gaugeMax(display ?? avgDisplay), unit: consumptionLabel(), label: t('fuel.avg'), invert: consumptionInverted() });
-        const rows = [
-            [t('fuel.avg'), fmtConsumption(metrics.kmPerGal, 1)],
-            [t('live.speedEcu'), est.speed != null ? `${fmtNum(est.speed, 0)} km/h` : '—'],
-            [t('fuel.costPerDistance', { cur: cur(), unit: distanceShort() }), fmtCostPerDistance(est.costPerKm, 2)],
-        ];
+        liveGauge.update({
+            value: display ?? avgDisplay,
+            min: 0,
+            max: gaugeMax(display ?? avgDisplay),
+            unit: consumptionLabel(),
+            label: latest ? t('fuel.last') : t('fuel.avg'),
+            invert: consumptionInverted(),
+        });
+        const rows = [];
+        if (latest) {
+            rows.push([t('fuel.last'), fmtConsumption(latest.kmPerGal, 1)]);
+            rows.push([t('fuel.distance'), fmtDistance(latest.distanceKm, 0)]);
+            rows.push([t('fuel.effectiveGal'), fmtVolume(latest.effectiveGallons, 3)]);
+            rows.push([t('fuel.costPerDistance', { cur: cur(), unit: distanceShort() }), fmtCostPerDistance(latest.costPerKm, 2)]);
+            rows.push([t('fuel.paid'), money(latest.totalPaid ?? latest.pricePerGallon * latest.gallons)]);
+        }
+        if (metrics.kmPerGal != null) rows.push([t('fuel.avg'), fmtConsumption(metrics.kmPerGal, 1)]);
+        if (metrics.latestPricePerGallon != null) rows.push([t('fuel.priceGal'), fmtPrice(metrics.latestPricePerGallon, 2)]);
         $('fuelLiveDetails').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
     }
 

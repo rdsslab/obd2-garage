@@ -10,6 +10,7 @@ import { isGraphable, sensorRank, sensorZone, sensorZones, shortLabel, sortField
 import { isVisible, rangeFor } from './display-config.js';
 import { parseTripCsv } from './csv-chart.js';
 import { onLang, t } from './i18n.js';
+import { dateTime } from './time-format.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -317,7 +318,7 @@ export function startCharts(client, {
         let trips = [];
         try { trips = await listTrips(); } catch { /* no backend */ }
         sel.innerHTML = `<option value="">${esc(t('charts.selectTrip'))}</option>` + trips.map(trip => {
-            const when = trip.startedAt ? new Date(trip.startedAt).toLocaleString() : trip.id;
+            const when = trip.startedAt ? dateTime(trip.startedAt) : trip.id;
             return `<option value="${esc(trip.id)}">${esc(when)}</option>`;
         }).join('');
         if (trips.some(x => x.id === current)) sel.value = current;

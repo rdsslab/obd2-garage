@@ -106,14 +106,14 @@
       </div>
       <div class="card fuel-live-card">
         <div class="row between">
-          <h2 data-i18n="fuel.liveTitle">Economía en vivo (estimada)</h2>
+          <h2 data-i18n="fuel.liveTitle">Consumo según tanqueos</h2>
           <span id="fuelLiveInfo" class="muted"></span>
         </div>
         <div class="fuel-live-layout">
           <div id="fuelLiveGauge"></div>
           <dl id="fuelLiveDetails" class="kv wide"></dl>
         </div>
-        <p class="hint" data-i18n="fuel.liveHint">Estimación a partir del histórico de tanqueos y velocidad, acelerador y estado del motor. No es un sensor de flujo.</p>
+        <p class="hint" data-i18n="fuel.liveHint">Calculado con el kilometraje y los tanqueos registrados (llenados completos). No es una medición en vivo.</p>
       </div>
       <div id="liveGrid" class="grid"></div>
       <p id="liveEmpty" class="empty" data-i18n="live.empty">Conéctate e inicia el tiempo real para ver los sensores.</p>
@@ -299,7 +299,7 @@
           <label class="field"><span data-i18n="fuel.totalPaid">Total pagado</span>
             <input id="fuelTotal" type="number" min="0" step="0.01" inputmode="decimal" required></label>
           <label class="field"><span data-i18n="fuel.gallons">Volumen</span> <span id="fuelGallonsUnit" class="muted"></span>
-            <input id="fuelGallons" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+            <input id="fuelGallons" type="number" min="0.001" step="0.001" inputmode="decimal" required></label>
           <label class="field"><span data-i18n="fuel.priceGal">Precio</span> <span id="fuelPriceUnit" class="muted"></span>
             <input id="fuelPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
           <label class="field"><span data-i18n="fuel.fullTank">Tanque lleno</span>
@@ -331,31 +331,6 @@
         <div class="row between"><h2 data-i18n="fuel.list">Historial de tanqueo</h2></div>
         <div id="fuelList" class="fuel-list"></div>
       </div>
-      <div class="card">
-        <div class="row between">
-          <h2 data-i18n="expense.title">Otros gastos</h2>
-          <button type="button" id="expenseCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
-        </div>
-        <p class="hint" data-i18n="expense.hint">Seguros, impuestos, peajes, lavado y otros gastos del vehículo que no son combustible ni mantenimiento.</p>
-        <form id="expenseForm" class="settings-grid fuel-form">
-          <label class="field"><span data-i18n="common.date">Fecha</span>
-            <input id="expenseDate" type="date" required></label>
-          <label class="field"><span data-i18n="common.time">Hora</span>
-            <input id="expenseTime" type="time" required></label>
-          <label class="field"><span data-i18n="expense.amount">Importe</span> <span id="expenseAmountUnit" class="muted"></span>
-            <input id="expenseAmount" type="number" min="0" step="0.01" inputmode="decimal" required></label>
-          <label class="field"><span data-i18n="expense.category">Categoría</span>
-            <select id="expenseCategory"></select></label>
-          <label class="field"><span data-i18n="expense.vendor">Proveedor (opcional)</span>
-            <input id="expenseVendor" type="text" maxlength="60"></label>
-          <label class="field span-2"><span data-i18n="common.notes">Notas</span>
-            <input id="expenseNotes" type="text" maxlength="160"></label>
-          <div class="row actions span-2">
-            <button type="submit" id="expenseSave" class="btn primary" data-i18n="common.save">Guardar</button>
-          </div>
-        </form>
-        <div id="expenseList" class="fuel-list"></div>
-      </div>
     </section>
 
     <!-- Mantenimiento: servicios por vehículo, con aviso por kilometraje -->
@@ -365,6 +340,7 @@
           <select id="maintProfile" style="width:auto"></select>
         </label>
         <span id="maintProfileInfo" class="muted"></span>
+        <button type="button" id="expenseOpen" class="btn" data-i18n="expense.open">Otros gastos</button>
       </div>
       <div class="card">
         <div class="row between">
@@ -449,6 +425,7 @@
           <div class="fuel-history-plot">
             <canvas id="fuelHistoryChart"></canvas>
             <span id="fuelHistoryEmpty" class="empty" data-i18n="fuel.historyEmpty">Sin segmentos válidos entre tanqueos.</span>
+            <span id="fuelHistoryUnit" class="muted" aria-hidden="true"></span>
           </div>
         </div>
         <dl id="fuelHistoryDetails" class="kv wide"></dl>
@@ -634,6 +611,34 @@
       <ol id="logList" class="log"></ol>
     </section>
   </main>
+
+  <dialog id="expenseDialog">
+    <form method="dialog" id="expenseForm" class="settings-grid fuel-form stack">
+      <div class="row between">
+        <h2 data-i18n="expense.title">Otros gastos</h2>
+        <button type="button" id="expenseClose" class="btn ghost" data-i18n="common.close">Cerrar</button>
+      </div>
+      <p class="hint" data-i18n="expense.hint">Seguros, impuestos, peajes, lavado y otros gastos del vehículo que no son combustible ni mantenimiento.</p>
+      <label class="field"><span data-i18n="common.date">Fecha</span>
+        <input id="expenseDate" type="date" required></label>
+      <label class="field"><span data-i18n="common.time">Hora</span>
+        <input id="expenseTime" type="time" required></label>
+      <label class="field"><span data-i18n="expense.amount">Importe</span> <span id="expenseAmountUnit" class="muted"></span>
+        <input id="expenseAmount" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+      <label class="field"><span data-i18n="expense.category">Categoría</span>
+        <select id="expenseCategory"></select></label>
+      <label class="field"><span data-i18n="expense.vendor">Proveedor (opcional)</span>
+        <input id="expenseVendor" type="text" maxlength="60"></label>
+      <label class="field span-2"><span data-i18n="common.notes">Notas</span>
+        <input id="expenseNotes" type="text" maxlength="160"></label>
+      <div class="row actions span-2">
+        <button type="submit" id="expenseSave" class="btn primary" data-i18n="common.save">Guardar</button>
+        <button type="button" id="expenseCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
+      </div>
+      <h3 data-i18n="expense.list">Historial de gastos</h3>
+      <div id="expenseList" class="fuel-list"></div>
+    </form>
+  </dialog>
 
   <dialog id="clearDialog">
     <form method="dialog" id="clearForm">

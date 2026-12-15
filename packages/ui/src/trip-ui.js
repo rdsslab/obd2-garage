@@ -9,6 +9,7 @@
 import { TripRecorder, attachTripRecorder, tripToCSV, tripIdFor } from '@obdii/core';
 import { IdbTripStore } from './trip-store.js';
 import { getLang, onLang, t } from './i18n.js';
+import { dateTime } from './time-format.js';
 import { AnomalyMonitor } from './anomaly.js';
 import { MinuteAggregator } from './sampling.js';
 import { rotationReason, shouldRotate } from './recording-policy.js';
@@ -487,7 +488,7 @@ export function startTrips(client, {
         const en = getLang() === 'en';
         $('tripList').innerHTML = list.length ? list.map(trip => {
             const live = trip.id === cur && backend.status?.recording;
-            const when = trip.startedAt ? new Date(trip.startedAt).toLocaleString() : trip.id;
+            const when = trip.startedAt ? dateTime(trip.startedAt) : trip.id;
             const parts = [fmtDuration(trip.durationS), trip.samples != null ? `${trip.samples} ${en ? 'samples' : 'muestras'}` : null,
                 trip.gpsSamples ? `${trip.gpsSamples} ${en ? 'with GPS' : 'con GPS'}` : null,
                 trip.speedSpikes ? `⚠ ${trip.speedSpikes} ${en ? 'speed spikes' : 'picos de velocidad'}` : null,

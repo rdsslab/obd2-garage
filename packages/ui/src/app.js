@@ -17,11 +17,12 @@ import { startFuelUI } from './fuel-ui.js';
 import { startShopLink, appVersion } from './shop-link.js';
 import { startShopSync } from './shop-sync.js';
 import { sortFields, sensorZone } from './sensor-meta.js';
+import { clock, dateTime } from './time-format.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v) => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : String(v ?? '—');
-const timeStr = (t) => new Date(t).toLocaleTimeString();
+const timeStr = (t) => clock(t);
 const isSpeed = (name) => SPEED_FIELDS.includes(name);
 const statusText = (status) => {
     const key = `status.${status}`;
@@ -334,7 +335,7 @@ export function startApp(client) {
                 (log.dtcs ?? []).some(d => d.milOn) ? t('dtc.mil') : '',
             ].filter(Boolean).join(' · ');
             return `<details class="dtc-history-item">
-                <summary><strong>${esc(new Date(log.createdAt).toLocaleString())}</strong>
+                <summary><strong>${esc(dateTime(log.createdAt))}</strong>
                     <span class="muted">${esc(meta)}</span></summary>
                 <div class="tags">${codes || `<span class="muted">—</span>`}</div>
                 ${log.errors?.length ? `<p class="hint">${esc(log.errors.join(' · '))}</p>` : ''}
@@ -397,10 +398,14 @@ export function startApp(client) {
     $('readEcu').addEventListener('click', () => run($('readEcu'), () => client.readEcuInfo()));
 
     // ── Log ───────────────────────────────────────────────────
+    // Los módulos de UI llaman onLog("mensaje") con una cadena; los clientes
+    // emiten objetos {level, msg, t}. Se aceptan las dos formas (antes una
+    // cadena dejaba el `<time>` en "Invalid Date" y el texto vacío).
     function addLog(entry) {
+        const e = typeof entry === 'string' ? { level: 'info', msg: entry, t: Date.now() } : (entry || {});
         const li = document.createElement('li');
-        li.className = entry.level;
-        li.innerHTML = `<time>${esc(timeStr(entry.t))}</time>${esc(entry.msg)}`;
+        li.className = e.level || 'info';
+        li.innerHTML = `<time>${esc(timeStr(e.t))}</time>${esc(e.msg)}`;
         const list = $('logList');
         list.prepend(li);
         while (list.children.length > 300) list.lastChild.remove();

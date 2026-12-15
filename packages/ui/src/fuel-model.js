@@ -9,12 +9,11 @@
  *    galones bombeados en ese tramo (parciales incluidos). El primer
  *    llenado completo sirve solo de referencia y los parciales posteriores
  *    al último llenado quedan fuera hasta cerrar el siguiente tramo.
- *  - El km/gal "en vivo" no es un sensor de flujo: parte del histórico y se
- *    ajusta lo mínimo con velocidad, acelerador y estado del motor.
+ *  - No hay cálculo "en vivo": el consumo sale del kilometraje y de los
+ *    tanqueos registrados (odómetro), nunca de una muestra del sensor.
  */
 
 export const FUEL_TYPES = ['type1', 'type2', 'type3'];
-const SPEED_FIELDS = ['Vehicle Speed', 'Vehicle Speed (ECU)'];
 
 export function toNumber(value, fallback = null) {
     if (value === '' || value == null) return fallback;
@@ -274,68 +273,5 @@ export function fuelMetrics(entries = [], options = {}) {
         latestCostPerKm: last?.costPerKm ?? null,
         latestPricePerGallon: last?.pricePerGallon ?? null,
         latest: last,
-    };
-}
-
-function pickField(sample, names, numeric = true) {
-    const fields = Array.isArray(sample?.fields) ? sample.fields : [];
-    for (const name of names) {
-        const gps = fields.find(f => f?.name === name && f.source === 'gps');
-        const f = gps || fields.find(x => x?.name === name);
-        if (!f) continue;
-        const value = numeric ? toNumber(f.value) : f.value;
-        if (value != null) return value;
-    }
-    for (const name of names) {
-        const value = numeric ? toNumber(sample?.[name]) : sample?.[name];
-        if (value != null) return value;
-    }
-    return null;
-}
-
-/**
- * Estimación en vivo (opción A): consumo base del histórico, corregido por
- * velocidad, acelerador y estado del motor. Devuelve null cuando no se puede
- * estimar (sin historial, motor apagado o corte de combustible).
- */
-export function liveFuelEstimate(sample, metrics = {}, { pricePerGallon } = {}) {
-    const base = toNumber(metrics.kmPerGal ?? metrics.latestKmPerGal);
-    const info = { base, speed: null, throttle: null, engineState: null, factor: null, reason: null };
-    if (!(base > 0)) return { ...info, kmPerGal: null, costPerKm: null, reason: 'no-history' };
-
-    const speed = pickField(sample, SPEED_FIELDS);
-    const throttle = pickField(sample, ['Throttle Position']);
-    const state = pickField(sample, ['Engine State'], false);
-    info.speed = speed;
-    info.throttle = throttle;
-    info.engineState = typeof state === 'string' ? state : null;
-
-    const text = info.engineState || '';
-    if (/parado|stopped|engine off/i.test(text)) return { ...info, kmPerGal: null, costPerKm: null, reason: 'stopped' };
-    if (/corte combustible|fuel cut/i.test(text)) return { ...info, kmPerGal: null, costPerKm: null, reason: 'fuel-cut' };
-    if (/ralent/i.test(text) && (speed == null || speed <= 1)) {
-        return { ...info, kmPerGal: 0, costPerKm: null, reason: 'idle' };
-    }
-
-    // Multiplicadores de consumo: >1 significa más consumo (menos km/gal).
-    let factor = 1;
-    if (speed != null && speed >= 0) {
-        if (speed < 40) factor *= 1 + clamp((40 - speed) * 0.006, 0, 0.3);
-        else if (speed > 90) factor *= 1 + clamp((speed - 90) * 0.004, 0, 0.4);
-    }
-    if (throttle != null && throttle >= 0) factor *= 1 + clamp(Math.max(0, throttle - 25) * 0.004, 0, 0.3);
-    if (/plena carga|full load/i.test(text)) factor *= 1.25;
-    else if (/carga parcial|part load/i.test(text)) factor *= 1.05;
-    else if (/ralent/i.test(text)) factor *= 1.1;
-
-    factor = round(clamp(factor, 0.75, 1.6), 3);
-    const kmPerGal = round(base / factor, 3);
-    const price = toNumber(pricePerGallon) ?? toNumber(metrics.latestPricePerGallon);
-    return {
-        ...info,
-        factor,
-        kmPerGal,
-        costPerKm: price != null && kmPerGal > 0 ? round(price / kmPerGal, 4) : null,
-        reason: 'ok',
     };
 }

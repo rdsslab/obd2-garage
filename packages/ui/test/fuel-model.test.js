@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    addMonthsTimestamp, deriveFuelFields, fuelMetrics, isFullTank, latestEffectiveKm, liveFuelEstimate, localDateTime,
+    addMonthsTimestamp, deriveFuelFields, fuelMetrics, isFullTank, latestEffectiveKm, localDateTime,
     maintenanceCost, maintenanceStatus, odometerAt,
 } from '../src/fuel-model.js';
 
@@ -139,27 +139,9 @@ test('odometerAt ignores readings of 0 km', () => {
     assert.equal(odometerAt([{ date: '2026-01-01', km: 0 }], Date.parse('2026-01-02T00:00:00')), null);
 });
 
-test('live estimate adjusts the base economy minimally and handles engine states', () => {
-    const m = { kmPerGal: 30, latestPricePerGallon: 3 };
-    const sample = { fields: [
-        { name: 'Vehicle Speed (ECU)', value: 100, source: 'ecu' },
-        { name: 'Throttle Position', value: 50 },
-        { name: 'Engine State', value: 'carga parcial' },
-    ] };
-    const live = liveFuelEstimate(sample, m);
-    assert.equal(live.reason, 'ok');
-    assert.ok(live.factor > 1 && live.factor < 1.3);
-    assert.ok(live.kmPerGal < 30 && live.kmPerGal > 20);
-    assert.ok(live.costPerKm > 3 / 30);
-
-    assert.equal(liveFuelEstimate({ fields: [{ name: 'Engine State', value: 'parado' }] }, m).reason, 'stopped');
-    assert.equal(liveFuelEstimate({ fields: [{ name: 'Engine State', value: 'corte combustible (desaceleración)' }] }, m).reason, 'fuel-cut');
-    const idle = liveFuelEstimate({ fields: [
-        { name: 'Vehicle Speed (ECU)', value: 0 }, { name: 'Engine State', value: 'ralentí' },
-    ] }, m);
-    assert.equal(idle.reason, 'idle');
-    assert.equal(idle.kmPerGal, 0);
-    assert.equal(liveFuelEstimate({}, {}).reason, 'no-history');
+test('the fuel model has no live estimation left (consumption comes from fill-ups)', async () => {
+    const model = await import('../src/fuel-model.js');
+    assert.equal(model.liveFuelEstimate, undefined);
 });
 
 test('localDateTime uses local components, not UTC', () => {

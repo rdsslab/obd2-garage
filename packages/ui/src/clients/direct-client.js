@@ -6,6 +6,7 @@
  * Single user, so clearing DTCs asks for confirmation only (no PIN).
  */
 import { ObdSession, listProfiles, generateHTMLReport } from '@obdii/core';
+import { dateTime } from '../time-format.js';
 import {
     WebSerialTransport, requestPort, getGrantedPorts, describeSerialPort, isWebSerialSupported,
 } from '@obdii/web-serial';
@@ -126,7 +127,7 @@ export class DirectClient {
         if (!last) return null;
         if (this._reportUrl) URL.revokeObjectURL(this._reportUrl);
         const dtcs = last.dtcs.map(d => `${d.code}${d.detail ? ` [${d.detail}]` : ''}`);
-        const html = generateHTMLReport(dtcs, new Date(last.t).toLocaleString());
+        const html = generateHTMLReport(dtcs, dateTime(last.t));
         this._reportUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
         return this._reportUrl;
     }
