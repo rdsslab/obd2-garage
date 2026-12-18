@@ -1,6 +1,6 @@
 {
   "name": "obdii-monorepo",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "ELM327 OBD2 / KWP2000 diagnostics: shared core plus terminal, web server, PWA and Android apps",
   "type": "module",
   "private": true,
