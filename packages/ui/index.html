@@ -203,7 +203,7 @@
       </div>
       <div class="card">
         <h2 data-i18n="settings.title">Unidades</h2>
-        <p class="hint" data-i18n="settings.hint">Los registros se guardan en unidades canónicas (km y galones US) y se muestran en la unidad que elijas. La moneda se cambia en la pestaña Combustible.</p>
+        <p class="hint" data-i18n="settings.hint">Los registros se guardan en unidades canónicas (km y galones US) y se muestran en la unidad que elijas. La unidad de consumo sale de la distancia y el volumen (km + gal US = km/gal, km + L = km/L, mi + gal US = MPG US). La moneda se elige aquí mismo.</p>
         <div class="settings-grid">
           <label class="field"><span data-i18n="settings.distanceUnit">Distancia</span>
             <select id="setDistanceUnit">
@@ -216,7 +216,28 @@
               <option value="gal_us" data-i18n="units.volume.gal_us">Galones US</option>
               <option value="gal_uk" data-i18n="units.volume.gal_uk">Galones UK</option>
             </select></label>
+          <label class="field"><span data-i18n="settings.currency">Moneda</span>
+            <input id="setCurrency" type="text" list="currencyList" maxlength="12" data-i18n-placeholder="settings.currencyPlaceholder">
+            <small class="muted" data-i18n="settings.currencyHint">Símbolo o código que aparece junto a los importes.</small></label>
         </div>
+        <datalist id="currencyList">
+          <option value="USD" data-i18n="cur.usd">USD — dólar</option>
+          <option value="EUR" data-i18n="cur.eur">EUR — euro</option>
+          <option value="MXN" data-i18n="cur.mxn">MXN — peso mexicano</option>
+          <option value="COP" data-i18n="cur.cop">COP — peso colombiano</option>
+          <option value="CLP" data-i18n="cur.clp">CLP — peso chileno</option>
+          <option value="PEN" data-i18n="cur.pen">PEN — sol</option>
+          <option value="ARS" data-i18n="cur.ars">ARS — peso argentino</option>
+          <option value="BRL" data-i18n="cur.brl">BRL — real</option>
+          <option value="BOB" data-i18n="cur.bob">BOB — boliviano</option>
+          <option value="PYG" data-i18n="cur.pyg">PYG — guaraní</option>
+          <option value="UYU" data-i18n="cur.uyu">UYU — peso uruguayo</option>
+          <option value="GTQ" data-i18n="cur.gtq">GTQ — quetzal</option>
+          <option value="CRC" data-i18n="cur.crc">CRC — colón</option>
+          <option value="DOP" data-i18n="cur.dop">DOP — peso dominicano</option>
+          <option value="HNL" data-i18n="cur.hnl">HNL — lempira</option>
+          <option value="VES" data-i18n="cur.ves">VES — bolívar</option>
+        </datalist>
       </div>
       <div class="card">
         <div class="row between">
@@ -253,57 +274,14 @@
       </div>
     </section>
 
-    <!-- Combustible: registro rápido, métricas e historial -->
+    <!-- Combustible: métricas, gráfica e historial; el alta vive en un modal -->
     <section id="tab-fuel" class="panel" role="tabpanel" hidden>
       <div class="toolbar wrap">
         <label class="field" style="margin:0"><span data-i18n="fuel.activeProfile">Vehículo</span>
           <select id="fuelProfile" style="width:auto"></select>
         </label>
-        <label class="field" style="margin:0"><span data-i18n="fuel.currency">Moneda (símbolo o código)</span>
-          <input id="fuelCurrency" type="text" maxlength="12" style="width:110px"></label>
+        <button type="button" id="fuelOpen" class="btn primary" data-i18n="fuel.openForm">Registrar tanqueo</button>
         <span id="fuelProfileInfo" class="muted"></span>
-      </div>
-      <div class="card fuel-entry-card">
-        <div class="row between">
-          <h2 data-i18n="fuel.newTitle">Registrar tanqueo</h2>
-          <button type="button" id="fuelCancel" class="btn ghost" hidden data-i18n="common.cancel">Cancelar</button>
-        </div>
-        <p class="hint" data-i18n="fuel.autoHint">Ingresa total pagado y volumen; el precio se calcula solo.</p>
-        <form id="fuelForm" class="settings-grid fuel-form">
-          <div class="field"><span data-i18n="common.km">Kilometraje</span> <span id="fuelKmUnit" class="muted"></span>
-            <div class="row">
-              <input id="fuelKm" type="number" min="0" step="1" inputmode="numeric">
-              <button type="button" id="fuelUseKm" class="btn ghost" data-i18n="fuel.useCurrentKm" data-i18n-title="fuel.useCurrentKm" title="Usar km actual">Usar actual</button>
-              <button type="button" id="fuelUseEstimate" class="btn ghost" hidden></button>
-            </div>
-            <small class="muted" data-i18n="fuel.kmOptional">Opcional: si no anotaste el km, déjalo vacío.</small>
-          </div>
-          <label class="field"><span data-i18n="fuel.totalPaid">Total pagado</span>
-            <input id="fuelTotal" type="number" min="0" step="0.01" inputmode="decimal" required></label>
-          <label class="field"><span data-i18n="fuel.gallons">Volumen</span> <span id="fuelGallonsUnit" class="muted"></span>
-            <input id="fuelGallons" type="number" min="0.001" step="0.001" inputmode="decimal" required></label>
-          <label class="field"><span data-i18n="fuel.priceGal">Precio</span> <span id="fuelPriceUnit" class="muted"></span>
-            <input id="fuelPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
-          <label class="field"><span data-i18n="fuel.fullTank">Tanque lleno</span>
-            <label class="switch"><input type="checkbox" id="fuelFull"><span data-i18n="fuel.fullTankLabel">Lo llenaste hasta el tope</span></label></label>
-          <label class="field"><span data-i18n="fuel.fuelType">Tipo de combustible</span>
-            <select id="fuelType"></select></label>
-          <label class="field span-2"><span data-i18n="common.notes">Notas</span>
-            <input id="fuelNotes" type="text" maxlength="160"></label>
-          <p class="hint span-2" data-i18n="fuel.levelHint">El consumo se calcula entre tanqueadas con el tanque lleno: marca el check solo cuando llenaste el tanque hasta el tope. Los llenados parciales suman sus galones al siguiente tramo.</p>
-          <details class="advanced span-2">
-            <summary data-i18n="fuel.dateTimeTitle">Fecha y hora (por defecto la local)</summary>
-            <div class="settings-grid">
-              <label class="field"><span data-i18n="common.date">Fecha</span>
-                <input id="fuelDate" type="date" required></label>
-              <label class="field"><span data-i18n="common.time">Hora</span>
-                <input id="fuelTime" type="time" required></label>
-            </div>
-          </details>
-          <div class="row actions span-2">
-            <button type="submit" id="fuelSave" class="btn primary" data-i18n="common.save">Guardar</button>
-          </div>
-        </form>
       </div>
       <div class="card">
         <h2 data-i18n="fuel.metricsTitle">Métricas de consumo</h2>
@@ -321,8 +299,21 @@
         <p class="hint" data-i18n="fuel.liveHint">Calculado con el kilometraje y los tanqueos registrados (llenados completos). No es una medición en vivo.</p>
       </div>
       <div class="card">
+        <div class="row between">
+          <h2 data-i18n="fuel.chartTitle">Consumo a lo largo del tiempo</h2>
+          <span id="fuelChartInfo" class="muted"></span>
+        </div>
+        <div class="fuel-history-plot">
+          <canvas id="fuelChart"></canvas>
+          <span id="fuelChartEmpty" class="empty" data-i18n="fuel.historyEmpty">Sin segmentos válidos entre tanqueos.</span>
+          <span id="fuelChartUnit" class="muted"></span>
+        </div>
+        <p class="hint" data-i18n="fuel.chartHint">Cada punto es un tramo entre dos llenados completos. El promedio de todos los tramos es el consumo que ves en las métricas.</p>
+      </div>
+      <div class="card">
         <div class="row between"><h2 data-i18n="fuel.list">Historial de tanqueo</h2></div>
         <div id="fuelList" class="fuel-list"></div>
+        <div id="fuelPager"></div>
       </div>
     </section>
 
@@ -408,18 +399,6 @@
       <div id="chartGrid" class="chart-grid"></div>
       <p id="chartEmpty" class="empty" data-i18n="charts.empty">Conéctate e inicia el tiempo real para ver la evolución de los sensores.</p>
       <p class="hint" data-i18n="charts.hint">Cada gráfica comparte el orden del panel de tiempo real. El color de la traza indica la zona: azul (frío), verde (normal), ámbar (cerca del máximo) y rojo (peligro).</p>
-      <div class="card fuel-history-card">
-        <div class="row between">
-          <h2 data-i18n="fuel.historyTitle">Historial de consumo</h2>
-          <span id="fuelHistoryInfo" class="muted"></span>
-        </div>
-        <div class="fuel-history-plot">
-          <canvas id="fuelHistoryChart"></canvas>
-          <span id="fuelHistoryEmpty" class="empty" data-i18n="fuel.historyEmpty">Sin segmentos válidos entre tanqueos.</span>
-          <span id="fuelHistoryUnit" class="muted"></span>
-        </div>
-        <dl id="fuelHistoryDetails" class="kv wide"></dl>
-      </div>
     </section>
 
     <!-- Códigos -->
@@ -430,6 +409,33 @@
         <span class="spacer"></span>
         <a id="report" class="btn ghost" target="_blank" rel="noopener" hidden data-i18n="dtc.report">Reporte HTML</a>
         <button id="clearDtc" class="btn ghost danger-text" hidden data-i18n="dtc.clear">Borrar códigos</button>
+      </div>
+      <div class="card">
+        <h2 data-i18n="dtc.filters">Filtros</h2>
+        <div class="settings-grid">
+          <label class="field"><span data-i18n="dtc.filterFrom">Desde</span>
+            <input id="dtcFrom" type="date"></label>
+          <label class="field"><span data-i18n="dtc.filterTo">Hasta</span>
+            <input id="dtcTo" type="date"></label>
+          <label class="field"><span data-i18n="dtc.filterType">Tipo</span>
+            <select id="dtcType">
+              <option value="" data-i18n="dtc.filterAll">Todos</option>
+              <option value="P" data-i18n="dtc.typeP">P — motor</option>
+              <option value="B" data-i18n="dtc.typeB">B — carrocería</option>
+              <option value="C" data-i18n="dtc.typeC">C — chasis</option>
+              <option value="U" data-i18n="dtc.typeU">U — red</option>
+            </select></label>
+          <label class="field"><span data-i18n="dtc.filterState">Estado</span>
+            <select id="dtcState">
+              <option value="" data-i18n="dtc.filterAll">Todos</option>
+              <option value="present" data-i18n="dtc.filterPresent">Presentes</option>
+              <option value="stored" data-i18n="dtc.filterStored">Memorizados</option>
+            </select></label>
+          <div class="row actions">
+            <button type="button" id="dtcFilterClear" class="btn ghost" data-i18n="dtc.filterClear">Quitar filtros</button>
+          </div>
+        </div>
+        <p class="hint" data-i18n="dtc.filterHint">Los filtros de tipo y estado se aplican a la lectura actual y al historial; el filtro de fechas, solo al historial.</p>
       </div>
       <div id="dtcList"></div>
       <div id="dtcHistory"></div>
@@ -538,21 +544,15 @@
       </div>
 
       <div class="card">
-        <h2 data-i18n="cfg.calTitle">Calibración de velocidad (GPS)</h2>
-        <p class="hint" data-i18n="cfg.calHint">Compara la velocidad de la ECU con la del GPS del teléfono mientras conduces y genera un archivo para ajustar la escala. Necesita la PWA (HTTPS), el tiempo real activo y permiso de ubicación. Conduce a velocidades variadas y estables; la pantalla se mantiene encendida.</p>
-        <p id="calUnsupported" class="error" hidden data-i18n="cfg.calUnsupported">La ubicación GPS solo está disponible en la PWA publicada (HTTPS) o en localhost. Desde el servidor de la red local no funciona.</p>
-        <div class="row wrap">
-          <button id="calStart" class="btn primary" data-i18n="cfg.calStart">Iniciar calibración</button>
-          <button id="calDownload" class="btn" disabled data-i18n="cfg.calDownload">Descargar CSV</button>
-          <label class="switch"><input type="checkbox" id="calCoords"><span data-i18n="cfg.calCoords">Incluir coordenadas en el archivo</span></label>
+        <div class="row between">
+          <h2 data-i18n="cfg.calTitle">Calibración de velocidad (GPS)</h2>
+          <button type="button" id="calOpen" class="btn" data-i18n="cfg.calOpen">Abrir calibración</button>
         </div>
-        <dl class="kv cal-readout">
-          <dt data-i18n="cfg.calGps">GPS</dt><dd id="calGps">—</dd>
-          <dt data-i18n="cfg.calEcu">ECU</dt><dd id="calEcu">—</dd>
-          <dt data-i18n="cfg.calRatio">Proporción GPS / ECU</dt><dd id="calRatio">—</dd>
-          <dt data-i18n="cfg.calAcc">Precisión GPS</dt><dd id="calAcc">—</dd>
-          <dt data-i18n="cfg.calPoints">Puntos</dt><dd id="calCount">—</dd>
-          <dt data-i18n="cfg.calFit">Ajuste actual</dt><dd id="calFit">—</dd>
+        <p class="hint" data-i18n="cfg.calHint">Compara la velocidad de la ECU con la del GPS del teléfono mientras conduces y genera un archivo para ajustar la escala. Necesita la PWA (HTTPS), el tiempo real activo y permiso de ubicación. Conduce a velocidades variadas y estables; la pantalla se mantiene encendida.</p>
+        <dl class="kv">
+          <dt data-i18n="cfg.calStatus">Estado</dt><dd id="calStatus">—</dd>
+          <dt data-i18n="cfg.calPoints">Puntos</dt><dd id="calPointsSummary">—</dd>
+          <dt data-i18n="cfg.calFit">Ajuste actual</dt><dd id="calFitSummary">—</dd>
         </dl>
       </div>
 
@@ -598,9 +598,88 @@
 
     <!-- Registro -->
     <section id="tab-log" class="panel" role="tabpanel" hidden>
+      <div class="toolbar wrap">
+        <label class="field"><span data-i18n="log.filterFrom">Desde</span>
+          <input id="logFrom" type="date"></label>
+        <label class="field"><span data-i18n="log.filterTo">Hasta</span>
+          <input id="logTo" type="date"></label>
+        <button type="button" id="logFilterClear" class="btn ghost" data-i18n="log.filterClear">Quitar filtros</button>
+        <span id="logInfo" class="muted"></span>
+        <span class="spacer"></span>
+        <button type="button" id="logClear" class="btn ghost danger-text" data-i18n="log.clear">Borrar registro</button>
+      </div>
+      <p class="hint" data-i18n="log.hint">Eventos de esta app: conexiones, lecturas de códigos, avisos y errores. Se guardan en este dispositivo durante 30 días (máximo 500 eventos).</p>
       <ol id="logList" class="log"></ol>
+      <div id="logPager"></div>
     </section>
   </main>
+
+  <dialog id="fuelDialog" class="wide">
+    <form method="dialog" id="fuelForm" class="settings-grid fuel-form stack">
+      <div class="row between">
+        <h2 data-i18n="fuel.newTitle">Registrar tanqueo</h2>
+        <button type="button" id="fuelCancel" class="btn ghost" data-i18n="common.cancel">Cancelar</button>
+      </div>
+      <p class="hint" data-i18n="fuel.autoHint">Ingresa total pagado y volumen; el precio se calcula solo.</p>
+      <div class="field"><span data-i18n="common.km">Kilometraje</span> <span id="fuelKmUnit" class="muted"></span>
+        <div class="row">
+          <input id="fuelKm" type="number" min="0" step="1" inputmode="numeric">
+          <button type="button" id="fuelUseKm" class="btn ghost" data-i18n="fuel.useCurrentKm" data-i18n-title="fuel.useCurrentKm" title="Usar km actual">Usar actual</button>
+          <button type="button" id="fuelUseEstimate" class="btn ghost" hidden></button>
+        </div>
+        <small class="muted" data-i18n="fuel.kmOptional">Opcional: si no anotaste el km, déjalo vacío.</small>
+      </div>
+      <label class="field"><span data-i18n="fuel.totalPaid">Total pagado</span>
+        <input id="fuelTotal" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+      <label class="field"><span data-i18n="fuel.gallons">Volumen</span> <span id="fuelGallonsUnit" class="muted"></span>
+        <input id="fuelGallons" type="number" min="0.001" step="0.001" inputmode="decimal" required></label>
+      <label class="field"><span data-i18n="fuel.priceGal">Precio</span> <span id="fuelPriceUnit" class="muted"></span>
+        <input id="fuelPrice" type="number" min="0" step="0.001" inputmode="decimal"></label>
+      <label class="field"><span data-i18n="fuel.fullTank">Tanque lleno</span>
+        <label class="switch"><input type="checkbox" id="fuelFull"><span data-i18n="fuel.fullTankLabel">Lo llenaste hasta el tope</span></label></label>
+      <label class="field"><span data-i18n="fuel.fuelType">Tipo de combustible</span>
+        <select id="fuelType"></select></label>
+      <label class="field span-2"><span data-i18n="common.notes">Notas</span>
+        <input id="fuelNotes" type="text" maxlength="160"></label>
+      <p class="hint span-2" data-i18n="fuel.levelHint">El consumo se calcula entre tanqueadas con el tanque lleno: marca el check solo cuando llenaste el tanque hasta el tope. Los llenados parciales suman sus galones al siguiente tramo.</p>
+      <details class="advanced span-2">
+        <summary data-i18n="fuel.dateTimeTitle">Fecha y hora (por defecto la local)</summary>
+        <div class="settings-grid">
+          <label class="field"><span data-i18n="common.date">Fecha</span>
+            <input id="fuelDate" type="date" required></label>
+          <label class="field"><span data-i18n="common.time">Hora</span>
+            <input id="fuelTime" type="time" required></label>
+        </div>
+      </details>
+      <div class="row actions span-2">
+        <button type="submit" id="fuelSave" class="btn primary" data-i18n="common.save">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="calDialog">
+    <form method="dialog" id="calForm" class="stack">
+      <div class="row between">
+        <h2 data-i18n="cfg.calModalTitle">Calibración de velocidad (GPS)</h2>
+        <button type="button" id="calClose" class="btn ghost" data-i18n="common.close">Cerrar</button>
+      </div>
+      <p class="hint" data-i18n="cfg.calModalHint">Se abre en una ventana aparte para poder conducir con ella en pantalla: el tiempo real sigue funcionando mientras se calibra. Ciérrala para volver a Ajustes.</p>
+      <p id="calUnsupported" class="error" hidden data-i18n="cfg.calUnsupported">La ubicación GPS solo está disponible en la PWA publicada (HTTPS) o en localhost. Desde el servidor de la red local no funciona.</p>
+      <div class="row wrap">
+        <button type="button" id="calStart" class="btn primary" data-i18n="cfg.calStart">Iniciar calibración</button>
+        <button type="button" id="calDownload" class="btn" disabled data-i18n="cfg.calDownload">Descargar CSV</button>
+        <label class="switch"><input type="checkbox" id="calCoords"><span data-i18n="cfg.calCoords">Incluir coordenadas en el archivo</span></label>
+      </div>
+      <dl class="kv cal-readout">
+        <dt data-i18n="cfg.calGps">GPS</dt><dd id="calGps">—</dd>
+        <dt data-i18n="cfg.calEcu">ECU</dt><dd id="calEcu">—</dd>
+        <dt data-i18n="cfg.calRatio">Proporción GPS / ECU</dt><dd id="calRatio">—</dd>
+        <dt data-i18n="cfg.calAcc">Precisión GPS</dt><dd id="calAcc">—</dd>
+        <dt data-i18n="cfg.calPoints">Puntos</dt><dd id="calCount">—</dd>
+        <dt data-i18n="cfg.calFit">Ajuste actual</dt><dd id="calFit">—</dd>
+      </dl>
+    </form>
+  </dialog>
 
   <dialog id="expenseDialog">
     <form method="dialog" id="expenseForm" class="settings-grid fuel-form stack">

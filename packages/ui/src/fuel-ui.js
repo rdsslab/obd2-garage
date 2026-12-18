@@ -4,7 +4,12 @@
  * El perfil guarda los datos del vehículo y permite ajustar el kilometraje a
  * mano (con historial). El kilometraje vigente es el más reciente entre la
  * última tanqueada y esos ajustes manuales; si no hay ninguno, se usa el
- * kilometraje inicial. Combustible es un formulario corto pensado para el móvil.
+ * kilometraje inicial.
+ *
+ * El panel de Combustible muestra solo información: métricas, consumo según
+ * tanqueos, la gráfica de consumo y el historial. El alta de un tanqueo vive en
+ * un modal (registrar tanqueos es algo puntual, y con el formulario fuera el
+ * panel queda limpio). La moneda es un ajuste global y está en Perfil › Unidades.
  */
 import { getLang, onLang, t } from './i18n.js';
 import { EXPENSE_CATEGORIES, FuelStore, FUEL_KEY, newId } from './fuel-store.js';
@@ -20,6 +25,7 @@ import {
 } from './units.js';
 import { buildBackup, buildVehicleReport, downloadBlob } from './profile-export.js';
 import { importDocument, parseImportText } from './profile-import.js';
+import { DEFAULT_PAGE_SIZE, paginate, renderPager } from './pagination.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,12 +36,27 @@ function fmtNum(value, decimals = 1) {
     return n.toFixed(decimals).replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
 }
 
+/** Diálogo nativo; si el navegador no lo tiene, se abre como bloque visible. */
+function openDialog(id) {
+    const dlg = $(id);
+    if (!dlg) return;
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+}
+
+function closeDialog(id) {
+    const dlg = $(id);
+    if (!dlg) return;
+    if (typeof dlg.close === 'function') dlg.close();
+    else dlg.removeAttribute('open');
+}
+
 function gaugeMax(value) {
     const n = toNumber(value) || 0;
     return Math.max(20, Math.ceil(n * 1.25 / 10) * 10);
 }
 
-/** Gauge circular reutilizable en Tiempo real y Gráficas. */
+/** Gauge circular reutilizable en los paneles de consumo. */
 export function createGauge() {
     const el = document.createElement('div');
     el.className = 'fuel-gauge';
@@ -65,9 +86,7 @@ export function createGauge() {
 export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample = () => null, storage, client, getTrips = () => null, pushAlert = () => {}, onVehicleChange = () => {} } = {}) {
     const store = new FuelStore(storage);
     const liveGauge = createGauge();
-    const historyGauge = createGauge();
     $('fuelLiveGauge')?.appendChild(liveGauge.el);
-    $('fuelHistoryGauge')?.appendChild(historyGauge.el);
 
     let editingProfile = null;
     let editingKm = null;
@@ -80,6 +99,9 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     const notifiedMaint = new Set();
     let sample = getLiveSample() || null;
     let metrics = fuelMetrics([]);
+    // Paginación del historial de tanqueos (20 por página, como las demás listas).
+    let fuelPage = 1;
+    let fuelPageSize = DEFAULT_PAGE_SIZE;
 
     const activeId = () => store.activeProfileId;
     const profile = () => store.profile(activeId());
@@ -165,6 +187,8 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         for (const [id, value] of [
             ['setDistanceUnit', s.distanceUnit], ['setVolumeUnit', s.volumeUnit],
         ]) { const el = $(id); if (el) el.value = value; }
+        const curInput = $('setCurrency');
+        if (curInput && curInput.value !== cur()) curInput.value = cur();
         setText('pfTankUnit', volumeShort());
         setText('pfInitialKmUnit', distanceShort());
         setText('kmValueUnit', distanceShort());
@@ -314,7 +338,9 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             onLive(sample);
         });
     }
-    $('fuelCurrency')?.addEventListener('change', (e) => {
+    // La moneda vive en Ajustes (Unidades), no junto al selector de vehículo:
+    // es un ajuste global de la app, no del panel de Combustible.
+    $('setCurrency')?.addEventListener('change', (e) => {
         store.setCurrency(e.target.value);
         e.target.value = cur();
         refresh();
@@ -474,7 +500,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         fillKmFromCurrent();
         $('fuelTotal').value = '';
         $('fuelGallons').value = '';
-        $('fuelPrice').value = displayPrice != null ? fmtNum(displayPrice, 2) : '';
+        $('fuelPrice').value = displayPrice != null ? fmtNum(displayPrice, 3) : '';
         renderFuelEntryTypeOptions(profile()?.fuelType);
         $('fuelFull').checked = false;
         $('fuelNotes').value = '';
@@ -496,7 +522,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         // Galones con 3 decimales: es la precisión que marcan los surtidores
         // (Ecuador y varios países de la región).
         if (!touchedFuel.has('gallons') && derived.gallons != null) $('fuelGallons').value = fmtNum(derived.gallons, 3);
-        if (!touchedFuel.has('price') && derived.pricePerGallon != null) $('fuelPrice').value = fmtNum(derived.pricePerGallon, 2);
+        if (!touchedFuel.has('price') && derived.pricePerGallon != null) $('fuelPrice').value = fmtNum(derived.pricePerGallon, 3);
     }
     for (const [id, key] of [['fuelTotal', 'total'], ['fuelGallons', 'gallons'], ['fuelPrice', 'price']]) {
         $(id)?.addEventListener('input', () => autoFuel(key));
@@ -505,18 +531,24 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     function renderFuel() {
         const list = store.fuelLogs(activeId() || '__none__');
         const byId = new Map(metrics.segments.map(s => [s.to.id, s]));
-        $('fuelList').innerHTML = list.length ? list.map(e => {
+        const page = paginate(list, fuelPage, fuelPageSize);
+        fuelPage = page.page;
+        $('fuelList').innerHTML = list.length ? page.items.map(e => {
             const seg = byId.get(e.id);
             const economy = seg ? fmtConsumption(seg.kmPerGal, 1) : '';
             return `<article class="fuel-item${editingFuel === e.id ? ' edited' : ''}">
               <div class="info"><strong>${esc(when(e))} · ${esc(fmtDistance(e.km, 0))}</strong>
-                <small>${esc(fmtVolume(e.gallons, 3))} · ${esc(money(e.totalPaid))} · ${esc(fmtPrice(e.pricePerGallon, 2))} · ${esc(typeLabel(e.fuelType))} · ${esc(t(isFullTank(e) ? 'fuel.fullTankShort' : 'fuel.partialShort'))}</small>
+                <small>${esc(fmtVolume(e.gallons, 3))} · ${esc(money(e.totalPaid))} · ${esc(fmtPrice(e.pricePerGallon, 3))} · ${esc(typeLabel(e.fuelType))} · ${esc(t(isFullTank(e) ? 'fuel.fullTankShort' : 'fuel.partialShort'))}</small>
                 ${economy ? `<small>${esc(economy)}${seg.costPerKm != null ? ` · ${esc(fmtCostPerDistance(seg.costPerKm, 2))}` : ''}</small>` : ''}
                 ${e.notes ? `<small>${esc(e.notes)}</small>` : ''}</div>
               <button type="button" class="btn ghost" data-edit-fuel="${esc(e.id)}">${esc(t('common.edit'))}</button>
               <button type="button" class="btn ghost danger-text" data-del-fuel="${esc(e.id)}">${esc(t('common.delete'))}</button>
             </article>`;
         }).join('') : `<p class="empty">${esc(t('fuel.noMetrics'))}</p>`;
+        renderPager($('fuelPager'), page, {
+            onPage: (n) => { fuelPage = n; renderFuel(); },
+            onSize: (n) => { fuelPageSize = n; fuelPage = 1; renderFuel(); },
+        });
     }
 
     $('fuelForm')?.addEventListener('submit', (ev) => {
@@ -555,9 +587,18 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             refresh();
             toast(t('common.saved'));
             onLog(`Tanqueo guardado: ${fmtVolume(data.gallons, 3)}`);
+            closeDialog('fuelDialog');   // el panel vuelve a verse limpio
         } catch (err) { toast(err.message); }
     });
-    $('fuelCancel')?.addEventListener('click', resetFuelForm);
+    // Alta/edición de un tanqueo en un modal: el panel se queda con la información.
+    $('fuelOpen')?.addEventListener('click', () => {
+        resetFuelForm();
+        openDialog('fuelDialog');
+    });
+    $('fuelCancel')?.addEventListener('click', () => {
+        resetFuelForm();
+        closeDialog('fuelDialog');
+    });
     $('fuelList')?.addEventListener('click', (e) => {
         const edit = e.target.closest('[data-edit-fuel]');
         const del = e.target.closest('[data-del-fuel]');
@@ -573,7 +614,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             $('fuelKm').value = fromKm(entry.km, distanceUnit()) ?? '';
             $('fuelTotal').value = fmtNum(entry.totalPaid, 2);
             $('fuelGallons').value = fmtNum(fromUsGallons(entry.gallons, volumeUnit()), 3);
-            $('fuelPrice').value = fmtNum(priceFromUsGallon(entry.pricePerGallon, volumeUnit()), 2);
+            $('fuelPrice').value = fmtNum(priceFromUsGallon(entry.pricePerGallon, volumeUnit()), 3);
             $('fuelType').value = entry.fuelType;
             $('fuelFull').checked = isFullTank(entry);
             $('fuelNotes').value = entry.notes;
@@ -581,6 +622,7 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             $('fuelForm').classList.add('edited');
             renderFuel();
             updateKmEstimate();
+            openDialog('fuelDialog');   // editar se hace en el mismo modal
         } else if (del && confirm(t('common.confirmDelete'))) {
             store.deleteFuel(del.dataset.delFuel);
             resetFuelForm();
@@ -1079,32 +1121,32 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
             metricCard(costLabel, costPerDistanceValue(metrics.costPerKm, 2), avg),
             metricCard(consumptionLabel(), consumptionValue(metrics.latestKmPerGal, 1), last),
             metricCard(costLabel, costPerDistanceValue(metrics.latestCostPerKm, 2), last),
+            metricCard(t('fuel.paidTotal'), money(metrics.totalPaid), t('fuel.historyInfo', { n: metrics.count, s: metrics.segments.length })),
+            metricCard(t('fuel.priceGal'), fmtPrice(metrics.latestPricePerGallon, 3), last),
         ].join('');
     }
 
     function renderGauges() {
+        // El gauge y el resumen muestran el PROMEDIO de todos los tramos, que es
+        // el dato estable para tomar decisiones; el último tramo se ve en el detalle.
         const economy = consumptionFromKmPerUsGallon(metrics.kmPerGal ?? metrics.latestKmPerGal, consumptionUnit());
-        // El gauge circular salió del panel de Gráficas: solo se actualiza si
-        // el elemento sigue en el DOM (el de Combustible sigue vivo).
-        if (historyGauge.el.isConnected) {
-            historyGauge.update({ value: economy, min: 0, max: gaugeMax(economy), unit: consumptionLabel(), label: t('fuel.avg'), invert: consumptionInverted() });
-        }
-        setText('fuelHistoryInfo', t('fuel.historyInfo', { n: metrics.count, s: metrics.segments.length }));
+        liveGauge.update({
+            value: economy,
+            min: 0,
+            max: gaugeMax(economy),
+            unit: consumptionLabel(),
+            label: t('fuel.avg'),
+            invert: consumptionInverted(),
+        });
+        setText('fuelChartInfo', t('fuel.historyInfo', { n: metrics.count, s: metrics.segments.length }));
         // El gráfico dibuja los valores en la unidad seleccionada: se rotula
         // para que no quede solo un número sin unidades.
-        setText('fuelHistoryUnit', consumptionLabel());
-        const rows = metrics.latest ? [
-            [t('fuel.last'), fmtConsumption(metrics.latest.kmPerGal, 1)],
-            [t('fuel.distance'), fmtDistance(metrics.latest.distanceKm, 0)],
-            [t('fuel.effectiveGal'), fmtVolume(metrics.latest.effectiveGallons, 3)],
-            [t('fuel.paid'), money(metrics.latest.totalPaid ?? metrics.latest.pricePerGallon * metrics.latest.gallons)],
-        ] : [];
-        $('fuelHistoryDetails').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+        setText('fuelChartUnit', consumptionLabel());
     }
 
     function drawHistory() {
-        const canvas = $('fuelHistoryChart');
-        const empty = $('fuelHistoryEmpty');
+        const canvas = $('fuelChart');
+        const empty = $('fuelChartEmpty');
         if (empty) empty.hidden = metrics.segments.length > 0;
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
@@ -1175,26 +1217,30 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         if (nextSample) sample = nextSample;
         setText('fuelLiveInfo', t('fuel.historyInfo', { n: metrics.count, s: metrics.segments.length }));
         const latest = metrics.latest;
-        const display = consumptionFromKmPerUsGallon(latest?.kmPerGal ?? metrics.kmPerGal, consumptionUnit());
-        const avgDisplay = consumptionFromKmPerUsGallon(metrics.kmPerGal, consumptionUnit());
+        const avg = metrics.kmPerGal;
+        const avgDisplay = consumptionFromKmPerUsGallon(avg, consumptionUnit());
+        // Lo que manda en el panel es el promedio; el último tramo es el detalle.
         liveGauge.update({
-            value: display ?? avgDisplay,
+            value: avgDisplay,
             min: 0,
-            max: gaugeMax(display ?? avgDisplay),
+            max: gaugeMax(avgDisplay),
             unit: consumptionLabel(),
-            label: latest ? t('fuel.last') : t('fuel.avg'),
+            label: t('fuel.avg'),
             invert: consumptionInverted(),
         });
+        const costLabel = t('fuel.costPerDistance', { cur: cur(), unit: distanceShort() });
         const rows = [];
+        if (avg != null) rows.push([t('fuel.avg'), fmtConsumption(avg, 1)]);
+        if (metrics.costPerKm != null) rows.push([costLabel, fmtCostPerDistance(metrics.costPerKm, 2)]);
+        if (metrics.totalPaid > 0) rows.push([t('fuel.paidTotal'), money(metrics.totalPaid)]);
         if (latest) {
             rows.push([t('fuel.last'), fmtConsumption(latest.kmPerGal, 1)]);
             rows.push([t('fuel.distance'), fmtDistance(latest.distanceKm, 0)]);
             rows.push([t('fuel.effectiveGal'), fmtVolume(latest.effectiveGallons, 3)]);
-            rows.push([t('fuel.costPerDistance', { cur: cur(), unit: distanceShort() }), fmtCostPerDistance(latest.costPerKm, 2)]);
+            rows.push([costLabel, fmtCostPerDistance(latest.costPerKm, 2)]);
             rows.push([t('fuel.paid'), money(latest.totalPaid ?? latest.pricePerGallon * latest.gallons)]);
         }
-        if (metrics.kmPerGal != null) rows.push([t('fuel.avg'), fmtConsumption(metrics.kmPerGal, 1)]);
-        if (metrics.latestPricePerGallon != null) rows.push([t('fuel.priceGal'), fmtPrice(metrics.latestPricePerGallon, 2)]);
+        if (metrics.latestPricePerGallon != null) rows.push([t('fuel.priceGal'), fmtPrice(metrics.latestPricePerGallon, 3)]);
         $('fuelLiveDetails').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
     }
 
@@ -1265,7 +1311,6 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
     });
 
     function refresh() {
-        $('fuelCurrency').value = cur();
         computeMetrics();
         renderUnits();
         renderProfiles();
@@ -1294,7 +1339,10 @@ export function startFuelUI({ toast = () => {}, onLog = () => {}, getLiveSample 
         refresh();
     };
     onLang(resetAll);
-    document.querySelector('.tabs button[data-tab="charts"]')?.addEventListener('click', drawHistory);
+    // La gráfica vive en el panel Combustible: se redibuja al abrirlo (el
+    // canvas no mide nada mientras el panel está oculto) y al cerrar el modal.
+    document.querySelector('.tabs button[data-tab="fuel"]')?.addEventListener('click', drawHistory);
+    $('fuelDialog')?.addEventListener('close', drawHistory);
     window.addEventListener('resize', drawHistory);
     window.addEventListener('storage', (e) => { if (e.key === FUEL_KEY) resetAll(); });
 

@@ -18,11 +18,14 @@ import { startShopLink, appVersion } from './shop-link.js';
 import { startShopSync } from './shop-sync.js';
 import { sortFields, sensorZone } from './sensor-meta.js';
 import { clock, dateTime } from './time-format.js';
+import { DEFAULT_PAGE_SIZE, paginate, renderPager } from './pagination.js';
+import { clearLog, loadLog, normalizeEntry, pruneEntries, saveLog, withinDates } from './log-store.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v) => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : String(v ?? '—');
 const timeStr = (t) => clock(t);
+const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
 const isSpeed = (name) => SPEED_FIELDS.includes(name);
 const statusText = (status) => {
     const key = `status.${status}`;
@@ -66,6 +69,8 @@ export function startApp(client) {
     }
 
     // ── Tabs ──────────────────────────────────────────────────
+    // `showTab` vive en el ámbito de startApp: también la usa «Conectar» para
+    // llevar al panel de Tiempo real cuando la conexión sale bien.
     const tabs = document.querySelectorAll('.tabs button');
     function showTab(name) {
         tabs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
@@ -179,7 +184,12 @@ export function startApp(client) {
 
     $('connect').addEventListener('click', () => run($('connect'), async () => {
         await client.connect($('port').value, $('profile').value || null);
-        if (state.status === 'connected') toast(t('conn.connected'));
+        if (state.status !== 'connected') return;
+        toast(t('conn.connected'));
+        // Conectado: se pasa a Tiempo real y se activa la vista de datos sola,
+        // que es lo que se quiere hacer al conectar el adaptador.
+        showTab('live');
+        if (!state.live?.running) { stats.clear(); await client.startLive(); }
     }));
     $('disconnect').addEventListener('click', () => run($('disconnect'), () => client.disconnect()));
     $('watchBattery').addEventListener('click', () => run($('watchBattery'), async () => {
@@ -282,11 +292,66 @@ export function startApp(client) {
     }
 
     // ── DTCs ──────────────────────────────────────────────────
-    function renderDtcs(result) {
-        const saved = fuel?.recordDtcs(result);
+    let lastDtcResult = null;               // última lectura, para repintar al filtrar
+    let dtcPage = 1;
+    let dtcPageSize = DEFAULT_PAGE_SIZE;
+
+    /** Filtros del panel: fechas, tipo de código (P/B/C/U) y estado. */
+    function dtcFilters() {
+        return {
+            from: $('dtcFrom')?.value || '',
+            to: $('dtcTo')?.value || '',
+            type: $('dtcType')?.value || '',
+            state: $('dtcState')?.value || '',
+        };
+    }
+
+    function codeMatches(code, f) {
+        if (!code) return false;
+        if (f.type && String(code.code || '').charAt(0).toUpperCase() !== f.type) return false;
+        if (f.state === 'present' && code.present !== true) return false;
+        if (f.state === 'stored' && code.present === true) return false;
+        return true;
+    }
+
+    /** Lecturas del historial que cumplen los filtros (con sus códigos ya filtrados). */
+    function filterDtcHistory(logs) {
+        const f = dtcFilters();
+        return logs
+            .filter(log => {
+                if (!withinDates(Number(log.createdAt) || 0, f.from, f.to)) return false;
+                if (!f.type && !f.state) return true;
+                return (log.dtcs || []).some(d => codeMatches(d, f));
+            })
+            .map(log => (f.type || f.state)
+                ? { ...log, dtcs: (log.dtcs || []).filter(d => codeMatches(d, f)) }
+                : log);
+    }
+
+    for (const id of ['dtcFrom', 'dtcTo', 'dtcType', 'dtcState']) {
+        $(id)?.addEventListener('change', () => {
+            dtcPage = 1;
+            renderDtcs(lastDtcResult, { skipSave: true });   // repinta lectura e historial
+        });
+    }
+    $('dtcFilterClear')?.addEventListener('click', () => {
+        for (const [id, def] of [['dtcFrom', ''], ['dtcTo', ''], ['dtcType', ''], ['dtcState', '']]) {
+            const el = $(id);
+            if (el) el.value = def;
+        }
+        dtcPage = 1;
+        renderDtcs(lastDtcResult, { skipSave: true });
+    });
+
+    function renderDtcs(result, { skipSave = false } = {}) {
+        // Con un filtro solo se repinta: no se vuelve a guardar la lectura.
+        const saved = skipSave ? null : fuel?.recordDtcs(result);
         if (saved) shopSync?.dtcSaved(saved);
+        if (!skipSave) {
+            lastDtcResult = result;
+            trips?.observeDtcs?.(result);
+        }
         renderDtcHistory();
-        trips?.observeDtcs?.(result);
         const list = $('dtcList');
         $('dtcInfo').textContent = result ? t('dtc.readAt', { t: timeStr(result.t), src: result.source ? ` · ${result.source}` : '' }) : '';
         const reportUrl = client.reportUrl?.();
@@ -297,7 +362,14 @@ export function startApp(client) {
             list.innerHTML = `<div class="ok-banner">${esc(t('dtc.none'))}${result.errors?.length ? `<p class="hint">${esc(result.errors.join(' · '))}</p>` : ''}</div>`;
             return;
         }
-        list.innerHTML = result.dtcs.map(d => {
+        // Tipo y estado también filtran la lectura que se está viendo.
+        const f = dtcFilters();
+        const codes = (f.type || f.state) ? result.dtcs.filter(d => codeMatches(d, f)) : result.dtcs;
+        if (!codes.length) {
+            list.innerHTML = `<p class="empty">${esc(t('dtc.historyNone'))}</p>`;
+            return;
+        }
+        list.innerHTML = codes.map(d => {
             const i = d.info;
             const li = (arr) => (arr || []).map(x => `<li>${esc(x)}</li>`).join('');
             return `<article class="dtc${d.milOn ? ' mil' : ''}">
@@ -323,8 +395,10 @@ export function startApp(client) {
         if (!box) return;
         const logs = fuel?.dtcHistory?.() ?? [];
         if (!logs.length) { box.innerHTML = ''; return; }
-        const shown = logs.slice(0, 20);
-        const items = shown.map((log) => {
+        const filtered = filterDtcHistory(logs);
+        const page = paginate(filtered, dtcPage, dtcPageSize);
+        dtcPage = page.page;
+        const items = page.items.map((log) => {
             const codes = (log.dtcs ?? []).map(d =>
                 `<span class="tag${d.present ? ' bad' : ''}">${esc(d.code)}</span>`).join(' ');
             const count = log.dtcs?.length ?? 0;
@@ -341,10 +415,15 @@ export function startApp(client) {
                 ${log.errors?.length ? `<p class="hint">${esc(log.errors.join(' · '))}</p>` : ''}
             </details>`;
         }).join('');
-        const more = logs.length > shown.length
-            ? `<p class="hint">${esc(t('dtc.historyMore', { n: logs.length - shown.length }))}</p>` : '';
+        const body = items || `<p class="empty">${esc(t('dtc.historyNone'))}</p>`;
+        const filteredNote = filtered.length !== logs.length
+            ? `<p class="hint">${esc(t('dtc.historyFiltered', { n: filtered.length }))}</p>` : '';
         box.innerHTML = `<div class="card dtc-history-card">
-            <h2>${esc(t('dtc.history'))}</h2>${items}${more}</div>`;
+            <h2>${esc(t('dtc.history'))}</h2>${body}${filteredNote}<div id="dtcPager"></div></div>`;
+        renderPager($('dtcPager'), page, {
+            onPage: (n) => { dtcPage = n; renderDtcHistory(); },
+            onSize: (n) => { dtcPageSize = n; dtcPage = 1; renderDtcHistory(); },
+        });
     }
     $('readDtc').addEventListener('click', () => run($('readDtc'), () => client.readDtcs()));
 
@@ -401,15 +480,69 @@ export function startApp(client) {
     // Los módulos de UI llaman onLog("mensaje") con una cadena; los clientes
     // emiten objetos {level, msg, t}. Se aceptan las dos formas (antes una
     // cadena dejaba el `<time>` en "Invalid Date" y el texto vacío).
-    function addLog(entry) {
-        const e = typeof entry === 'string' ? { level: 'info', msg: entry, t: Date.now() } : (entry || {});
-        const li = document.createElement('li');
-        li.className = e.level || 'info';
-        li.innerHTML = `<time>${esc(timeStr(e.t))}</time>${esc(e.msg)}`;
-        const list = $('logList');
-        list.prepend(li);
-        while (list.children.length > 300) list.lastChild.remove();
+    // Vive también en localStorage (30 días, 500 eventos), así que el filtro
+    // por fechas y la paginación sirven entre sesiones.
+    let logEntries = loadLog();
+    let logPage = 1;
+    let logPageSize = DEFAULT_PAGE_SIZE;
+    let logFlushTimer = null;
+
+    // Las entradas se guardan agrupadas: las alertas pueden llegar varias por segundo.
+    function flushLog() {
+        clearTimeout(logFlushTimer);
+        logFlushTimer = null;
+        saveLog(pruneEntries(logEntries));
     }
+
+    function addLog(entry) {
+        const e = normalizeEntry(entry);
+        logEntries.unshift(e);
+        if (logEntries.length > 500) logEntries.length = 500;
+        // Las alertas pueden llegar varias por segundo: se agrupan las escrituras.
+        if (!logFlushTimer) logFlushTimer = setTimeout(flushLog, 1500);
+        renderLog();
+    }
+
+    function logFilter() {
+        return { from: $('logFrom')?.value || '', to: $('logTo')?.value || '' };
+    }
+
+    function renderLog() {
+        const list = $('logList');
+        if (!list) return;
+        const { from, to } = logFilter();
+        const filtered = (from || to) ? logEntries.filter(e => withinDates(e.t, from, to)) : logEntries;
+        const page = paginate(filtered, logPage, logPageSize);
+        logPage = page.page;
+        list.innerHTML = filtered.length
+            ? page.items.map(e => `<li class="${esc(e.level)}"><time>${esc(timeStr(e.t))}</time>${esc(e.msg)}</li>`).join('')
+            : `<li class="info"><time>—</time><span class="muted">${esc(t(from || to ? 'log.emptyFiltered' : 'log.empty'))}</span></li>`;
+        renderPager($('logPager'), page, {
+            onPage: (n) => { logPage = n; renderLog(); },
+            onSize: (n) => { logPageSize = n; logPage = 1; renderLog(); },
+        });
+        setText('logInfo', t('log.filtered', { n: filtered.length }));
+    }
+
+    for (const id of ['logFrom', 'logTo']) {
+        $(id)?.addEventListener('change', () => { logPage = 1; renderLog(); });
+    }
+    $('logFilterClear')?.addEventListener('click', () => {
+        for (const id of ['logFrom', 'logTo']) { const el = $(id); if (el) el.value = ''; }
+        logPage = 1;
+        renderLog();
+    });
+    $('logClear')?.addEventListener('click', () => {
+        if (!confirm(t('log.clear'))) return;
+        logEntries = clearLog();
+        logPage = 1;
+        flushLog();
+        renderLog();
+        toast(t('log.cleared'));
+        addLog({ level: 'info', msg: t('log.cleared'), t: Date.now() });
+    });
+    // Al salir de la página no se pierden los últimos eventos.
+    window.addEventListener('pagehide', flushLog);
 
     // ── Client events ─────────────────────────────────────────
     client
@@ -496,6 +629,7 @@ export function startApp(client) {
     });
     onLang(() => {
         portHint();
+        renderLog();
         if ($('esp32Hint').hidden === false) {
             $('esp32Hint').firstElementChild.textContent = `${t('conn.esp32')} `;
             $('esp32Hint').querySelector('a').textContent = t('conn.esp32Link');
@@ -507,6 +641,7 @@ export function startApp(client) {
 
     renderDtcs(null);
     renderEcu(null);
+    renderLog();
     render();
     client.start();
     Promise.all([loadPorts(), loadProfiles()]).catch(err => toast(err.message));

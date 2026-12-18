@@ -130,6 +130,11 @@ select { width: 100%; min-width: 0; padding: 10px 12px; border-radius: 10px; bor
 .btn.danger-text { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
 input[type="password"], input[type="text"] { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
 dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 20px; width: min(440px, calc(100% - 32px)); box-shadow: 0 10px 40px rgb(0 0 0 / 35%); }
+/* Formularios anchos (tanqueo) y el de calibración, con su propia ventana */
+dialog.wide { width: min(720px, calc(100% - 24px)); }
+#calDialog { width: min(620px, calc(100% - 24px)); }
+dialog form.stack { display: flex; flex-direction: column; gap: 12px; }
+dialog .settings-grid { margin-top: 0; }
 dialog::backdrop { background: rgb(0 0 0 / 50%); }
 dialog ul { padding-left: 20px; font-size: .9rem; }
 dialog li { margin-bottom: 6px; }
@@ -372,6 +377,15 @@ input[type="number"] { width: 100%; padding: 8px 10px; border-radius: 8px; borde
 .fuel-history-plot canvas { width: 100%; height: 100%; display: block; }
 .fuel-history-plot .empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; font-size: .82rem; }
 @media (max-width: 480px) { .fuel-gauge { width: 112px; } .fuel-history-plot { height: 120px; } }
+
+/* Paginación compartida (tanqueos, códigos, registro) */
+.pager-box { margin-top: 12px; }
+.pager { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .8rem; color: var(--muted); }
+.pager .btn { padding: 6px 12px; min-height: 36px; }
+.pager-size { display: inline-flex; align-items: center; gap: 6px; }
+.pager-size select { width: auto; min-width: 64px; padding: 6px 8px; font-size: .8rem; }
+.pager-page { font-variant-numeric: tabular-nums; }
+.pager-info { font-variant-numeric: tabular-nums; }
 
 /* Panel Combustible: formulario prioritario en el móvil */
 .fuel-form .field > .row input { flex: 1; min-width: 0; }
