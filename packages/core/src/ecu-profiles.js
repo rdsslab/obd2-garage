@@ -358,11 +358,46 @@ export const KWP_DATA_BLOCKS = {
 // ═══════════════════════════════════════════════════════════════
 
 export const ECU_PROFILES = {
+    /**
+     * Generic profile: no fixed protocol, header or session, so the ELM327
+     * auto-detects (ATSP0 → OBD2, then the KWP2000 scan). Its command list is
+     * the standard catalog, which is what a vehicle from another brand needs
+     * before any calibration exists for it.
+     */
+    GENERAL: {
+        name: 'General (OBD2 / KWP2000 estándar)',
+        vehicle: 'Cualquier vehículo',
+        description: 'Detección automática con los comandos OBD2 y KWP2000 estándar',
+
+        protocol: {
+            atsp: '0',
+            protocolName: 'Auto-detect (ATSP0)',
+        },
+
+        header: null,
+
+        sessions: [],
+
+        testerPresentInterval: 0,
+        dataBlocks: [],
+
+        commands: ['GENERAL'],
+
+        timing: {
+            initTimeout: 8000,
+            commandTimeout: 4000,
+        },
+    },
+
     SIM2K_33: {
         name: 'Siemens VDO SIM2K-33',
         partNumbers: ['5WY5833C', '5WY5801A'],
         vehicle: 'SAIC Wuling 2008',
         description: 'ECU Siemens VDO SIM2K-33 — Motor gasolina SAIC Wuling',
+
+        // Inherits the generic profile (auto-detect timing, command catalog) and
+        // overrides only what is specific to this ECU.
+        extends: 'GENERAL',
 
         protocol: {
             atsp: '5',
@@ -382,15 +417,35 @@ export const ECU_PROFILES = {
         testerPresentInterval: 2000,
         dataBlocks: ['BLOCK_01', 'BLOCK_02'],
 
-        timing: {
-            initTimeout: 8000,
-            commandTimeout: 4000,
-        },
+        commands: ['GENERAL', 'KWP_SIM2K33'],
     },
 };
 
+/**
+ * Resolve one level of `extends`: the child wins on every key it declares, and
+ * objects (protocol, timing) are merged so a profile can refine one field
+ * without repeating the rest. Returns a new object; the catalog is never
+ * mutated. `null` for an unknown key.
+ */
 export function getProfile(key) {
-    return ECU_PROFILES[key] || null;
+    const own = ECU_PROFILES[key];
+    if (!own) return null;
+    if (!own.extends) return { ...own };
+
+    const base = ECU_PROFILES[own.extends];
+    if (!base) {
+        throw new Error(`ECU profile "${key}" extends unknown profile "${own.extends}"`);
+    }
+
+    const merged = { ...base };
+    for (const [field, value] of Object.entries(own)) {
+        if (field === 'extends') continue;
+        merged[field] = (value && typeof value === 'object' && !Array.isArray(value) &&
+                         base[field] && typeof base[field] === 'object' && !Array.isArray(base[field]))
+            ? { ...base[field], ...value }
+            : value;
+    }
+    return merged;
 }
 
 export function listProfiles() {
@@ -400,4 +455,20 @@ export function listProfiles() {
         vehicle: profile.vehicle,
         description: profile.description,
     }));
+}
+
+/**
+ * A profile is "KWP" when it names sessions to open: that is what forces the
+ * KWP2000 path (header, framing, service 18/21). The generic profile has none,
+ * so it follows whatever protocol auto-detect found — OBD2 or KWP2000.
+ */
+export function isKwpProfile(profile) {
+    return Array.isArray(profile?.sessions) && profile.sessions.length > 0;
+}
+
+/** Data blocks a profile declares, as definitions (unknown keys are skipped). */
+export function profileDataBlocks(profile) {
+    return (profile?.dataBlocks ?? [])
+        .map(key => KWP_DATA_BLOCKS[key])
+        .filter(Boolean);
 }

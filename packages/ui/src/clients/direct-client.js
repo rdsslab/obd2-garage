@@ -23,7 +23,18 @@ export class DirectClient {
     constructor({ makeTransport, describePort, capabilities } = {}) {
         const webSerial = !makeTransport;
         this.listeners = {};
-        this.capabilities = capabilities || { choosePort: true, sharedSession: false, clearNeedsPin: false, webSerial: isWebSerialSupported() };
+        // capture runs in this browser (the session lives here), so every
+        // DirectClient variant — Web Serial, ESP32 bridge, demo — can do it.
+        // localProfiles: listProfiles() resolves in-process, so a remote ECU
+        // catalog can be merged here (the server variant answers over HTTP).
+        this.capabilities = {
+            capture: true,
+            localProfiles: true,
+            ...(capabilities || { choosePort: true, sharedSession: false, clearNeedsPin: false, webSerial: isWebSerialSupported() }),
+        };
+        // Perfil preselectado cuando el usuario no ha elegido ninguno (la demo
+        // lo fija al SIM2K-33). null → el primero de listProfiles() (GENERAL).
+        this.defaultProfile = null;
         this.ports = [];            // SerialPort objects, index = id
         this._reportUrl = null;
         this.session = new ObdSession({
@@ -39,7 +50,7 @@ export class DirectClient {
             }),
             describePort: describePort || ((port) => describeSerialPort(port)),
         });
-        for (const ev of ['live', 'dtcs', 'ecu-info', 'log', 'ecu-link']) this.session.on(ev, (d) => this._emit(ev, d));
+        for (const ev of ['live', 'dtcs', 'ecu-info', 'log', 'ecu-link', 'capture']) this.session.on(ev, (d) => this._emit(ev, d));
         this.session.on('state', () => this._emit('state', this._state()));
         if (webSerial && isWebSerialSupported()) {
             navigator.serial.addEventListener('disconnect', (e) => {
@@ -121,6 +132,14 @@ export class DirectClient {
 
     /** Confirmation happens in the UI; there is no PIN on a personal device. */
     clearDtcs() { return this.session.clearDtcs('este dispositivo'); }
+
+    // ── capture (diagnóstico de ECUs desconocidas) ────────────
+    startCapture(opts) { return this.session.startCapture(opts); }
+    stopCapture() { return this.session.stopCapture(); }
+    markCapture(label) { return this.session.markCapture(label); }
+    runDiscovery(opts) { return this.session.runDiscovery(opts); }
+    captureStatus() { return this.session.captureStatus(); }
+    captureBundle(opts) { return this.session.captureBundle(opts); }
 
     reportUrl() {
         const last = this.session.lastDtcs;

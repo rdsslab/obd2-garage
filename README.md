@@ -15,7 +15,11 @@ Este repositorio nace como un escáner OBD2/KWP2000 y evoluciona hacia esa visi�
   - Mantenimiento de la sesión con el keep-alive nativo del ELM327 (`AT WM <header> 3E`), que solo se envía con el bus libre y no choca con los comandos.
   - Cabeceras activadas (`ATH1`) y desentramado KWP propio con validación de checksum.
 - **Perfiles de ECU Personalizados:**
+  - Perfil **General** (`GENERAL`, el que se elige por defecto): detección automática de protocolo (`ATSP0`) con el catálogo de comandos OBD2 y KWP2000 estándar. Es el punto de partida para un vehículo de otra marca todavía sin calibrar.
+  - Los perfiles específicos **heredan** del General (`extends: 'GENERAL'`) y solo declaran lo suyo: protocolo, cabecera, sesiones, bloques de datos y comandos verificados.
   - Incluye un perfil preconfigurado para la ECU **Siemens VDO SIM2K-33** (motor de gasolina SAIC Wuling 2008), con cabeceras `81 11 F1` y sesiones de diagnóstico avanzadas.
+  - **Vehículos no soportados:** la PWA tiene un *modo captura* que graba cada comando y su respuesta (los fracasos también) y descarga un JSON para enviarlo al desarrollador. Con ese archivo se reproduce la ECU en el laboratorio (`tools/capture-lab/`) y se genera el perfil.
+  - **Perfiles publicables:** un perfil calibrado puede publicarse como `ecu-catalog.json` (datos, sin código). La PWA lo descarga al arrancar y lo fusiona con el incluido en la app, así el usuario recupera su vehículo sin actualizar nada. Si no hay red, se usa la copia guardada o la de la app.
   - Bloque `2101` decodificado en posiciones fijas y calibrado con capturas reales (RPM, mariposa, MAP, temperatura del refrigerante, voltaje, estado del motor, sensor de oxígeno); además velocidad, corrección de mezcla e inyección marcados como "por calibrar".
   - Identificación de la ECU (servicio `1A`) a partir del directorio `1A81` que reporta la propia ECU; los campos sin programar se muestran como tales.
 - **Lectura y Decodificación de Sensores:**
@@ -43,8 +47,8 @@ Monorepo con *npm workspaces*: un núcleo independiente de la plataforma y una a
 - 📄 [**index.js**](index.js): punto de entrada de compatibilidad; `npm start` desde la raíz sigue abriendo la consola.
 - 📁 **packages/core/** (`@obdii/core`): núcleo sin dependencias de Node ni del navegador.
   - 📄 [**elm327.js**](packages/core/src/elm327.js): motor del protocolo ELM327 / KWP2000. Cola de comandos, desentramado KWP con checksum, reinicios y auto-recuperación. Recibe un *transporte* (la forma de conectarse al adaptador) y un *logger* opcional.
-  - 📄 [**ecu-profiles.js**](packages/core/src/ecu-profiles.js): perfiles de ECU (como la SIM2K-33) y fórmulas de decodificación de los bloques KWP.
-  - 📄 [**obd2-commands.js**](packages/core/src/obd2-commands.js): comandos OBD2 estándar, PIDs y sus fórmulas de conversión.
+  - 📄 [**ecu-profiles.js**](packages/core/src/ecu-profiles.js): perfiles de ECU (el genérico `GENERAL` y la SIM2K-33, que hereda de él) y fórmulas de decodificación de los bloques KWP.
+  - 📄 [**obd2-commands.js**](packages/core/src/obd2-commands.js): comandos OBD2 estándar, PIDs y sus fórmulas de conversión, más los catálogos de comandos (`GENERAL_COMMANDS`, `KWP_SIM2K33_COMMANDS`) que cada perfil declara.
   - 📄 [**dtc-database.js**](packages/core/src/dtc-database.js): base de datos de códigos de error y plantilla del reporte HTML en español.
   - 📁 [**test/**](packages/core/test/): pruebas con un ELM327 + ECU simulados a partir de capturas reales del vehículo (`npm test`).
   - 📄 [**diagnostics.js**](packages/core/src/diagnostics.js): lógica de alto nivel (DTCs con su explicación, muestreo en tiempo real, identificación de la ECU) que devuelve JSON; la usan el servidor web y, más adelante, la PWA y la app Android.
@@ -390,6 +394,7 @@ Los códigos `P15xx` dependen del fabricante. La base de datos incluye las defin
 
 - [docs/ECU_SIM2K-33.md](docs/ECU_SIM2K-33.md): identificación de la ECU, servicios soportados (lectura y escritura), los 29 actuadores del servicio `30` con su función probable, plan de verificación y pendientes de investigación.
 - [docs/PROYECTOS_FUTUROS.md](docs/PROYECTOS_FUTUROS.md): plan para separar el núcleo y crear las versiones de consola, servidor web en la laptop, PWA, app Android (teléfono y radio del auto) y un ESP32 conectado directo al OBD2 sin ELM327, con pros, contras y orden propuesto.
+- [docs/CAPTURA_Y_PERFILES.md](docs/CAPTURA_Y_PERFILES.md): el ciclo completo para un vehículo no soportado — modo captura en la PWA, laboratorio (`tools/capture-lab/`), calibración y publicación de perfiles como `ecu-catalog.json`.
 
 ---
 

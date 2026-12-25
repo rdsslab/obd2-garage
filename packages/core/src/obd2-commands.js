@@ -570,27 +570,153 @@ export const ECU_ID_COMMANDS = {
   },
 };
 
+// ═══════════════════════════════════════════════════════════════
+// Command catalogs — what a profile can do
+// ═══════════════════════════════════════════════════════════════
+
 /**
- * Quick-read commands for "Read All Sensors" (OBD2 mode).
+ * A catalog entry points at one of the dictionaries above, so every parser
+ * lives in a single place; the catalog only adds the metadata a profile needs:
+ *   protocol  'obd2' | 'kwp2000' | 'any'  (which link answers it)
+ *   group     'live' | 'dtc' | 'clear' | 'status' | 'info'
+ *   verified  true when seen answering on a physical ECU (calibration notes)
  */
-export const SENSOR_COMMANDS = [
-  'ENGINE_RPM',
-  'VEHICLE_SPEED',
-  'ENGINE_LOAD',
-  'COOLANT_TEMP',
-  'INTAKE_AIR_TEMP',
-  'INTAKE_PRESSURE',
-  'THROTTLE_POSITION',
-  'CONTROL_MODULE_VOLTAGE',
-  'FUEL_LEVEL',
-  'TIMING_ADVANCE',
-  'RUN_TIME',
-  'MAF_RATE',
+const ref = (dict, key, meta) => ({ key, ...dict[key], ...meta });
+
+/**
+ * Standard commands a reasonably modern ECU should answer: OBD2 mode 01 PIDs
+ * (ISO 15031-5) plus the KWP2000 services (ISO 14230-3) used for DTCs and
+ * identification. This is the GENERAL profile's catalog and the base every
+ * other profile extends.
+ */
+export const GENERAL_COMMANDS = [
+  // ── Live data (OBD2 mode 01). Order = "Read All Sensors" order. ──
+  ref(OBD2_COMMANDS, 'ENGINE_RPM', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'VEHICLE_SPEED', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'ENGINE_LOAD', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'COOLANT_TEMP', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'INTAKE_AIR_TEMP', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'INTAKE_PRESSURE', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'THROTTLE_POSITION', { protocol: 'obd2', group: 'live' }),
+  // ATRV is answered by the adapter itself, in any protocol.
+  ref(OBD2_COMMANDS, 'CONTROL_MODULE_VOLTAGE', { protocol: 'any', group: 'live' }),
+  ref(OBD2_COMMANDS, 'FUEL_LEVEL', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'TIMING_ADVANCE', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'RUN_TIME', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'MAF_RATE', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'FUEL_SYSTEM_STATUS', { protocol: 'obd2', group: 'live' }),
+  ref(OBD2_COMMANDS, 'FUEL_CONSUMPTION_RATE', { protocol: 'obd2', group: 'live' }),
+
+  // ── Trouble codes ──
+  ref(OBD2_COMMANDS, 'READ_DTC', { protocol: 'obd2', group: 'dtc' }),
+  ref(KWP_COMMANDS, 'READ_DTC_KWP_18', { protocol: 'kwp2000', group: 'dtc' }),
+  ref(KWP_COMMANDS, 'READ_DTC_KWP_13', { protocol: 'kwp2000', group: 'dtc' }),
+  ref(KWP_COMMANDS, 'READ_DTC_STATUS_KWP', { protocol: 'kwp2000', group: 'dtc' }),
+  ref(KWP_COMMANDS, 'READ_DATA_21', { protocol: 'kwp2000', group: 'live' }),
+
+  // ── Status / identification ──
+  ref(OBD2_COMMANDS, 'MONITOR_STATUS', { protocol: 'obd2', group: 'status' }),
+  ref(OBD2_COMMANDS, 'SUPPORTED_PIDS_01_20', { protocol: 'obd2', group: 'status' }),
+  ref(OBD2_COMMANDS, 'VIN', { protocol: 'obd2', group: 'info' }),
+  ref(ECU_ID_COMMANDS, 'ECU_IDENT', { protocol: 'kwp2000', group: 'info' }),
+  ref(ECU_ID_COMMANDS, 'PART_NUMBER', { protocol: 'kwp2000', group: 'info' }),
+  ref(ECU_ID_COMMANDS, 'HW_VERSION', { protocol: 'kwp2000', group: 'info' }),
+  ref(ECU_ID_COMMANDS, 'SW_VERSION', { protocol: 'kwp2000', group: 'info' }),
+  ref(ECU_ID_COMMANDS, 'SERIAL_NUMBER', { protocol: 'kwp2000', group: 'info' }),
+
+  // ── Write to the ECU (never sent by a scan or a live loop) ──
+  ref(OBD2_COMMANDS, 'CLEAR_DTC', { protocol: 'obd2', group: 'clear' }),
+  ref(KWP_COMMANDS, 'CLEAR_DTC_KWP', { protocol: 'kwp2000', group: 'clear' }),
 ];
 
 /**
- * Quick-read block IDs for "Read All Sensors" in KWP2000 mode.
- * These reference block keys from KWP_DATA_BLOCKS in ecu-profiles.js.
+ * Commands verified on the Siemens VDO SIM2K-33 (SAIC Wuling). Refines the
+ * GENERAL catalog: the same wire commands, but marked as seen answering on a
+ * physical ECU, plus the service-18 group variants and the identification
+ * directory that this ECU supports.
  */
-export const KWP_SENSOR_BLOCKS = ['BLOCK_01', 'BLOCK_02', 'BLOCK_03'];
+export const KWP_SIM2K33_COMMANDS = [
+  {
+    key: 'READ_DTC_KWP_18',
+    name: 'Read DTCs (KWP service 18, group 00)',
+    command: '1800FF00',
+    protocol: 'kwp2000',
+    group: 'dtc',
+    verified: true,
+    parse: (hex) => KWP_COMMANDS.parseDTC18(hex),
+  },
+  {
+    key: 'READ_DTC_KWP_18_FFFF',
+    name: 'Read DTCs (KWP service 18, group FF)',
+    command: '18FFFF00',
+    protocol: 'kwp2000',
+    group: 'dtc',
+    parse: (hex) => KWP_COMMANDS.parseDTC18(hex),
+  },
+  {
+    key: 'READ_DTC_KWP_18_FF00',
+    name: 'Read DTCs (KWP service 18, group FF/00)',
+    command: '18FF0000',
+    protocol: 'kwp2000',
+    group: 'dtc',
+    parse: (hex) => KWP_COMMANDS.parseDTC18(hex),
+  },
+  {
+    // Decoded by ELM327.parseIdDirectory(), not here: the directory lists the
+    // identifiers this ECU implements (see ECU_ID_NAMES).
+    key: 'ECU_ID_DIRECTORY',
+    name: 'ECU identification directory (KWP service 1A 81)',
+    command: '1A81',
+    protocol: 'kwp2000',
+    group: 'info',
+    verified: true,
+    parse: () => null,
+  },
+];
+
+/**
+ * Named catalogs. A profile lists the ones it supports in `commands`; later
+ * catalogs override earlier ones for the same wire command, so an ECU-specific
+ * catalog can refine a generic entry without repeating it.
+ */
+export const COMMAND_CATALOGS = {
+  GENERAL: GENERAL_COMMANDS,
+  KWP_SIM2K33: KWP_SIM2K33_COMMANDS,
+};
+
+/**
+ * Resolve a profile's `commands` list into command objects (deduplicated by
+ * wire command). `null`/undefined means the GENERAL catalog.
+ * @param {string|string[]} [names]
+ * @returns {Array<object>}
+ */
+export function resolveCommands(names = ['GENERAL']) {
+  const list = Array.isArray(names) ? names : [names];
+  const byCommand = new Map();
+  for (const name of list) {
+    for (const cmd of COMMAND_CATALOGS[name] ?? []) {
+      byCommand.set(cmd.command, cmd);   // last catalog wins, keeps first position
+    }
+  }
+  return [...byCommand.values()];
+}
+
+/** Commands of one group and protocol, ready to poll. */
+export function commandsFor(names, { group, protocol } = {}) {
+  return resolveCommands(names).filter(c =>
+    (!group || c.group === group) &&
+    (!protocol || c.protocol === protocol || c.protocol === 'any'));
+}
+
+/**
+ * Quick-read commands for "Read All Sensors" (OBD2 mode). Derived from the
+ * GENERAL catalog so there is a single source of truth; per-profile reads use
+ * commandsFor(profile.commands, …) instead.
+ *
+ * KWP2000 blocks are no longer a fixed list here: each profile declares its
+ * own in `dataBlocks` (see profileDataBlocks() in ecu-profiles.js), because
+ * the byte layout is ECU-specific.
+ */
+export const SENSOR_COMMANDS = commandsFor('GENERAL', { group: 'live', protocol: 'obd2' })
+  .map(c => c.key);
 

@@ -10,9 +10,12 @@
  * actuators.
  */
 
-import { OBD2_COMMANDS, KWP_COMMANDS, SENSOR_COMMANDS } from './obd2-commands.js';
-import { KWP_DATA_BLOCKS } from './ecu-profiles.js';
+import { OBD2_COMMANDS, KWP_COMMANDS, commandsFor } from './obd2-commands.js';
+import { isKwpProfile, profileDataBlocks } from './ecu-profiles.js';
 import { dtcDatabase } from './dtc-database.js';
+
+/** Sessions to (re)open when the profile does not list any: KWP2000 defaults. */
+const DEFAULT_KWP_SESSIONS = ['1081', '1089'];
 
 /**
  * Split "P1535 [presente ahora, MIL encendida; 0xF1]" into its parts and
@@ -39,7 +42,9 @@ export class Diagnostics {
     }
 
     get isKwp() {
-        return this.elm.mode === 'kwp2000' || !!this.elm.profile;
+        // A profile with sessions forces KWP even if the adapter reports another
+        // mode after a failed recovery; the generic profile follows the mode.
+        return this.elm.mode === 'kwp2000' || isKwpProfile(this.elm.profile);
     }
 
     /** Battery voltage measured by the ELM327 itself (ATRV). */
@@ -71,28 +76,36 @@ export class Diagnostics {
         }
 
         if (this.isKwp || !source) {
-            // SIM2K-33 rejects service 18 unless the session is fresh.
-            const sessions = elm.profile?.sessions?.map(s => s.cmd) || ['1081'];
+            // SIM2K-33 rejects service 18 unless the session is fresh. A profile
+            // without sessions (GENERAL) falls back to the KWP2000 defaults.
+            const sessions = elm.profile?.sessions?.length
+                ? elm.profile.sessions.map(s => s.cmd)
+                : DEFAULT_KWP_SESSIONS;
             for (const sc of sessions) {
                 const sr = await elm.sendRaw(sc, 3000);
                 if (/^50/.test(sr.replace(/\s/g, ''))) break;
             }
 
-            const variants = ['1800FF00', '18FFFF00', '18FF0000'];
+            // Service 18 first (the first variant that answers is authoritative),
+            // then services 13/17. The list comes from the profile's catalog.
+            const dtcCmds = commandsFor(elm.profile?.commands, { group: 'dtc', protocol: 'kwp2000' });
+            const svc18Cmds = dtcCmds.filter(c => c.command.startsWith('18'));
+            const otherCmds = dtcCmds.filter(c => !c.command.startsWith('18'));
+
             let svc18 = false;
-            for (const cmd of variants) {
-                const r = await elm.sendCommand(cmd);
+            for (const cmd of svc18Cmds) {
+                const r = await elm.sendCommand(cmd.command);
                 if (r.success) {
                     svc18 = true;
-                    KWP_COMMANDS.parseDTC18(r.data).forEach(d => found.add(d));
-                    source = `KWP2000 servicio 18 (${cmd})`;
-                    break; // the first variant that answers is authoritative
+                    cmd.parse(r.data).forEach(d => found.add(d));
+                    source = `KWP2000 servicio 18 (${cmd.command})`;
+                    break;
                 }
-                errors.push(`${cmd}: ${r.error || r.data}`);
+                errors.push(`${cmd.command}: ${r.error || r.data}`);
             }
 
             if (!svc18) {
-                for (const def of [KWP_COMMANDS.READ_DTC_KWP_13, KWP_COMMANDS.READ_DTC_STATUS_KWP]) {
+                for (const def of otherCmds) {
                     const r = await elm.sendCommand(def.command);
                     if (r.success) {
                         def.parse(r.data).forEach(d => found.add(d));
@@ -112,7 +125,9 @@ export class Diagnostics {
     async readEngineRpm() {
         const elm = this.elm;
         if (elm.mode === 'kwp2000') {
-            const fields = await elm.readKWPParsedBlock(KWP_DATA_BLOCKS.BLOCK_01);
+            const [block] = profileDataBlocks(elm.profile);
+            if (!block) return null;   // no calibrated block: cannot know the RPM
+            const fields = await elm.readKWPParsedBlock(block);
             const rpm = fields.find(f => f.name === 'Engine RPM')?.value;
             return typeof rpm === 'number' ? rpm : null;
         }
@@ -137,7 +152,9 @@ export class Diagnostics {
         let ok = false;
         let response = '';
         if (this.isKwp) {
-            const sessions = elm.profile?.sessions?.map(s => s.cmd) || ['1081'];
+            const sessions = elm.profile?.sessions?.length
+                ? elm.profile.sessions.map(s => s.cmd)
+                : DEFAULT_KWP_SESSIONS;
             for (const sc of sessions) {
                 const sr = await elm.sendRaw(sc, 3000);
                 if (/^50/.test(sr.replace(/\s/g, ''))) break;
@@ -163,7 +180,10 @@ export class Diagnostics {
     async prepareLive() {
         const elm = this.elm;
         if (elm.mode === 'kwp2000') {
-            const blockDef = KWP_DATA_BLOCKS.BLOCK_01;
+            // Only a calibrated block can be decoded: the generic profile has
+            // none, so it reports "no live data" instead of guessing offsets.
+            const [blockDef] = profileDataBlocks(elm.profile);
+            if (!blockDef) { this._sampler = null; return null; }
             this._sampler = {
                 source: `KWP2000 bloque ${blockDef.command}`,
                 sample: async () => {
@@ -174,9 +194,9 @@ export class Diagnostics {
             return { source: this._sampler.source };
         }
 
+        // OBD2: probe the commands the profile declares, keep the ones that answer.
         const working = [];
-        for (const key of SENSOR_COMMANDS) {
-            const cmd = OBD2_COMMANDS[key];
+        for (const cmd of commandsFor(elm.profile?.commands, { group: 'live', protocol: 'obd2' })) {
             const r = await elm.sendCommand(cmd.command);
             if (r.success) {
                 try { if (cmd.parse(r.data) != null) working.push(cmd); } catch { /* skip */ }

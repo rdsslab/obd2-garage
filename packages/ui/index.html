@@ -449,6 +449,37 @@
         <span id="ecuInfo" class="muted"></span>
       </div>
       <div class="card"><dl id="ecuList" class="kv wide"></dl></div>
+
+      <!-- Captura para ECUs no soportadas: se oculta si el cliente no la ofrece -->
+      <div class="card" id="captureCard" hidden>
+        <h2 data-i18n="cap.title">Vehículo no soportado</h2>
+        <p class="hint" data-i18n="cap.hint">Si tu vehículo no conecta o lee mal los datos, graba lo que pasa y envía el archivo al desarrollador: con él se crea o mejora el perfil de esa ECU y podrás volver a intentarlo. Nada se sube a ningún servidor; el archivo viaja por tus propios medios.</p>
+        <div class="settings-grid">
+          <label class="field"><span data-i18n="cap.brand">Marca</span>
+            <input id="capBrand" type="text" maxlength="40"></label>
+          <label class="field"><span data-i18n="cap.model">Modelo</span>
+            <input id="capModel" type="text" maxlength="40"></label>
+          <label class="field"><span data-i18n="cap.year">Año</span>
+            <input id="capYear" type="text" maxlength="8"></label>
+          <label class="field"><span data-i18n="cap.country">País</span>
+            <input id="capCountry" type="text" maxlength="40"></label>
+          <label class="field"><span data-i18n="cap.engine">Motor</span>
+            <input id="capEngine" type="text" maxlength="40"></label>
+          <label class="field span-2"><span data-i18n="cap.notes">Notas (qué falla, cuándo…)</span>
+            <input id="capNotes" type="text" maxlength="160"></label>
+        </div>
+        <label class="switch"><input type="checkbox" id="capIdentifiers"><span data-i18n="cap.identifiers">Incluir VIN y número de serie</span></label>
+        <p class="hint" data-i18n="cap.identifiersHint">Por defecto el VIN y el número de serie se anonimizan: no hacen falta para calibrar la ECU. Márcalo solo si aceptas incluirlos.</p>
+        <div class="row wrap actions">
+          <button id="capToggle" class="btn primary" data-i18n="cap.start">Iniciar captura</button>
+          <button id="capDiscover" class="btn" data-i18n="cap.discover">Ejecutar descubrimiento</button>
+          <button id="capDownload" class="btn" disabled data-i18n="cap.download">Descargar archivo</button>
+        </div>
+        <div class="row wrap" id="capMarks" hidden></div>
+        <p id="capStatus" class="hint" data-i18n="cap.idle">Sin captura en curso.</p>
+        <p id="capTruncated" class="error" hidden data-i18n="cap.truncated">La captura se detuvo al alcanzar sus límites; descarga lo grabado.</p>
+        <p id="capError" class="error" hidden></p>
+      </div>
     </section>
 
     <!-- Grabar: registro de viaje -->

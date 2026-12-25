@@ -10,7 +10,7 @@
  * targets the exact protocol, header, and session type — much faster.
  */
 
-import { ECU_ID_SUBFUNCTIONS, ECU_ID_NAMES, KWP_DATA_BLOCKS } from './ecu-profiles.js';
+import { ECU_ID_SUBFUNCTIONS, ECU_ID_NAMES, KWP_DATA_BLOCKS, isKwpProfile } from './ecu-profiles.js';
 
 const TIMEOUT_MS = 6000;
 const INIT_TIMEOUT_MS = 12000;
@@ -92,6 +92,13 @@ export class ELM327 {
         this.mode = 'unknown';
         /** @type {object|null} Active ECU profile */
         this.profile = null;
+        /**
+         * Optional frame hook for the capture mode (see capture.js):
+         * `(frame) => void`, called once per command with the raw answer.
+         * Never let it throw: a broken recorder must not break the link.
+         * @type {((frame: object) => void)|null}
+         */
+        this.onFrame = null;
         /** @type {object|null} ECU identification data */
         this.ecuInfo = null;
         this._testerPresentInterval = null;
@@ -165,18 +172,24 @@ export class ELM327 {
         // ── Try profile-specific initialization if provided ──
         if (profile) {
             this.profile = profile;
-            const profileOk = await this._initWithProfile(profile);
-            if (profileOk) {
-                const dpResponse = await this.sendRaw('ATDP', TIMEOUT_MS);
-                this.protocol = dpResponse.trim() || profile.protocol.protocolName;
-                return {
-                    version: this.version,
-                    protocol: this.protocol,
-                    mode: this.mode,
-                    profile: profile.name,
-                };
+            // A generic profile (GENERAL: no header, no sessions) has nothing to
+            // force — skip straight to auto-detect instead of sending "AT SH null".
+            if (isKwpProfile(profile)) {
+                const profileOk = await this._initWithProfile(profile);
+                if (profileOk) {
+                    const dpResponse = await this.sendRaw('ATDP', TIMEOUT_MS);
+                    this.protocol = dpResponse.trim() || profile.protocol.protocolName;
+                    return {
+                        version: this.version,
+                        protocol: this.protocol,
+                        mode: this.mode,
+                        profile: profile.name,
+                    };
+                }
+                this._warn('Profile init failed, falling back to auto-detect...');
+            } else {
+                this._info(`Profile: ${profile.name} (auto-detect)`);
             }
-            this._warn('Profile init failed, falling back to auto-detect...');
         }
 
         // ── Try auto-detect protocol + standard OBD2 ──
@@ -212,6 +225,9 @@ export class ELM327 {
      * @returns {Promise<boolean>} true if successful
      */
     async _initWithProfile(profile) {
+        // A generic profile (GENERAL) has no header/session to force: there is
+        // nothing KWP-specific to do, auto-detect owns the link.
+        if (!isKwpProfile(profile)) return false;
         // Stop any active keep-alive loop and set busy flag
         this._stopTesterPresent();
         this._busy = true;
@@ -478,8 +494,10 @@ export class ELM327 {
         // A previous command timed out: its late answer must not be taken as
         // the answer to this one (it would shift every response by one).
         if (this._drain) await this._drain;
+        const t0 = Date.now();
         return new Promise((resolve) => {
             if (!this.port) {
+                this._emitFrame(command, t0, { rx: '', error: 'Not connected' });
                 resolve('ERROR: Not connected');
                 return;
             }
@@ -513,7 +531,15 @@ export class ELM327 {
                     this._debug('TX', command);
                     this._debug('RX', response || '(empty)');
 
-                    finish(this._normalizeResponse(command, response));
+                    const normalized = this._normalizeResponse(command, response);
+                    // Capture hook: `rx` is the answer BEFORE normalizing, so
+                    // KWP framing (ATH1) and info lines are not lost; `data`
+                    // is only stored when the stack actually changed it.
+                    this._emitFrame(command, t0, {
+                        rx: response,
+                        ...(normalized !== response ? { data: normalized } : {}),
+                    });
+                    finish(normalized);
                 }
             };
 
@@ -523,6 +549,7 @@ export class ELM327 {
                 this._debug('TX', command);
                 this._debug('RX (timeout)', response || '(empty)');
                 this._startDrain();
+                this._emitFrame(command, t0, { rx: response, timeout: true });
                 finish(response || 'TIMEOUT');
             }, timeout);
 
@@ -530,9 +557,30 @@ export class ELM327 {
             Promise.resolve(this.port.write(command + '\r')).catch((err) => {
                 clearTimeout(timer);
                 this.port?.offData(onData);
+                this._emitFrame(command, t0, { rx: '', error: err.message });
                 finish(`ERROR: ${err.message}`);
             });
         });
+    }
+
+    /**
+     * Feeds the optional capture hook. Wrapped: a broken recorder must never
+     * break the diagnostic link.
+     */
+    _emitFrame(command, t0, { rx = '', data, timeout = false, error = null } = {}) {
+        if (!this.onFrame) return;
+        try {
+            this.onFrame({
+                cmd: command,
+                rx,
+                ...(data !== undefined ? { data } : {}),
+                ms: Date.now() - t0,
+                timeout,
+                error,
+                mode: this.mode,
+                protocol: this.protocol,
+            });
+        } catch { /* capture never breaks the link */ }
     }
 
     /**
@@ -579,7 +627,7 @@ export class ELM327 {
                 if (response.includes('BUS INIT: ERROR') && this.profile && !isRetry) {
                     this._warn('Bus initialization lost. Waiting for ECU session timeout, then re-init...');
                     await sleep(KLINE_IDLE_RECOVERY_MS);
-                    const reinitOk = await this._initWithProfile(this.profile);
+                    const reinitOk = await this._reopenSession();
                     if (reinitOk) {
                         this._info('Bus recovered. Retrying command...');
                         return this.sendCommand(command, true);
@@ -733,13 +781,26 @@ export class ELM327 {
     }
 
     /**
-     * Re-open the KWP session after it was lost (ignition cycled, BT hiccup).
-     * Waits for K-line silence first so a stale ECU session can time out.
+     * Re-open the diagnostic session after it was lost (ignition cycled, BT
+     * hiccup). A KWP profile re-runs its session commands; a generic profile
+     * (GENERAL) has none, so it falls back to a full auto-detect. The caller
+     * waits for K-line silence first so a stale ECU session can time out.
      * @returns {Promise<boolean>}
      */
     async recoverSession() {
         if (!this.profile) return false;
         await sleep(KLINE_IDLE_RECOVERY_MS);
+        return this._reopenSession();
+    }
+
+    /** Session re-open without the idle wait (see recoverSession). */
+    async _reopenSession() {
+        if (!isKwpProfile(this.profile)) {
+            this._kwpFraming = false;
+            this.mode = 'unknown';
+            await this.initialize(this.profile);
+            return this.mode !== 'unknown';
+        }
         return this._initWithProfile(this.profile);
     }
 

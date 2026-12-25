@@ -19,6 +19,7 @@ import { ELM327 } from './elm327.js';
 import { Diagnostics } from './diagnostics.js';
 import { getProfile } from './ecu-profiles.js';
 import { SpeedSpikeFilter } from './speed-filter.js';
+import { FrameRecorder, buildCaptureBundle, runDiscovery } from './capture.js';
 
 const LIVE_MIN_INTERVAL_MS = 200;     // leaves bus time for other requests
 const LIVE_MAX_FAILURES = 3;          // then start recovering the link
@@ -75,6 +76,9 @@ export class ObdSession {
         this.portRef = null;
         this.lastDtcs = null;
         this.ecuInfo = null;
+        this._recorder = null;        // FrameRecorder while capture mode is on
+        this._captureEmitAt = 0;
+        this._captureLimitLogged = false;
         this._liveLoop = null;
         this._traceToLog = false;
         this._chain = Promise.resolve();
@@ -108,7 +112,7 @@ export class ObdSession {
     }
 
     // ── connection ────────────────────────────────────────────
-    connect(portRef, profileKey = 'SIM2K_33') {
+    connect(portRef, profileKey = 'GENERAL') {
         this._cancelReconnect();
         return this._serial(() => this._connect(portRef, profileKey));
     }
@@ -123,6 +127,9 @@ export class ObdSession {
         if (!quiet) this.log('info', `Conectando a ${label}...`);
         const e = new ELM327({ logger: this._logger });
         e.debug = false;
+        // Capture mode can be armed before connecting: the whole handshake
+        // (ATZ, protocol search, session) is part of the diagnosis.
+        if (this._recorder?.active) e.onFrame = (frame) => this._recorder.record(frame);
         try {
             await e.connect(this.makeTransport(portRef));
             await e.initialize(profile);
@@ -445,6 +452,126 @@ export class ObdSession {
         this.setState({ live: { running: false, source: null, hz: 0 } });
         this.log('info', 'Tiempo real detenido');
         return this.state;
+    }
+
+    // ── capture (diagnóstico de ECUs desconocidas) ────────────
+    /**
+     * Raw capture mode: records every command and its answer (failures
+     * included) so an unsupported ECU can be reproduced in the lab and a
+     * profile written for it. Nothing leaves the device — the user downloads
+     * the bundle and sends it to the developer.
+     *
+     * Can be armed while disconnected: the handshake itself is part of the
+     * diagnosis, and `_connect` attaches the recorder to the new ELM327.
+     *
+     * @param {object} [o]
+     * @param {number} [o.maxFrames]
+     * @param {number} [o.maxMs]
+     */
+    startCapture({ maxFrames, maxMs } = {}) {
+        this._recorder = new FrameRecorder({
+            ...(maxFrames != null ? { maxFrames } : {}),
+            ...(maxMs != null ? { maxMs } : {}),
+            onFrame: () => this._emitCaptureThrottled(),
+        });
+        this._recorder.start();
+        this._captureLimitLogged = false;
+        if (this.elm) this.elm.onFrame = (frame) => this._recordFrame(frame);
+        this.log('info', `Captura de diagnóstico iniciada (máx. ${this._recorder.maxFrames} comandos o ${Math.round(this._recorder.maxMs / 60000)} min)`);
+        this._emitCapture();
+        return this.captureStatus();
+    }
+
+    /** Stops recording and detaches from the adapter. The bundle stays available. */
+    stopCapture() {
+        const r = this._recorder;
+        if (!r) return this.captureStatus();
+        r.stop();
+        if (this.elm) this.elm.onFrame = null;
+        this.log('info', `Captura detenida: ${r.frames.length} comandos grabados`);
+        this._emitCapture();
+        return this.captureStatus();
+    }
+
+    /** Tags the current engine state («ralentí», «acelerón»…): stays on every frame. */
+    markCapture(label) {
+        if (!this._recorder?.active) return null;
+        const marker = this._recorder.mark(label);
+        this.log('info', marker ? `Captura: estado «${marker}» anotado` : 'Captura: anotación limpiada');
+        this._emitCapture();
+        return marker;
+    }
+
+    /**
+     * Probes the ECU with a bounded, read-only sequence and records everything
+     * (including the failures). Requires an active connection.
+     * @param {object} [o] - see runDiscovery() in capture.js
+     */
+    async runDiscovery(o = {}) {
+        if (!this.elm?.connected) throw new Error('No hay conexión con el vehículo');
+        if (!this._recorder) this.startCapture();
+        const result = await runDiscovery(this.elm, {
+            ...o,
+            onProgress: (p) => {
+                o.onProgress?.(p);
+                this._emitCaptureThrottled();
+            },
+        });
+        this.log('info', `Descubrimiento terminado: ${result.results.filter(r => r.status === 'ok').length}/${result.results.length} comandos con respuesta`);
+        this._emitCapture();
+        return result;
+    }
+
+    /** Builds the JSON bundle the user sends to the developer. */
+    captureBundle({ vehicle = {}, includeIdentifiers = false, app = {}, lineage = null } = {}) {
+        if (!this._recorder) throw new Error('La captura no está iniciada');
+        return buildCaptureBundle({
+            recorder: this._recorder,
+            elm: this.elm,
+            profile: this.elm?.profile || this._profileKey
+                ? { key: this._profileKey, name: this.elm?.profile?.name ?? null }
+                : null,
+            dtcs: this.lastDtcs ? { dtcs: this.lastDtcs.dtcs, source: this.lastDtcs.source, t: this.lastDtcs.t } : null,
+            ecuInfo: this.ecuInfo ?? null,
+            vehicle,
+            includeIdentifiers,
+            app,
+            lineage,
+        });
+    }
+
+    /** Live counters for the UI. */
+    captureStatus() {
+        const r = this._recorder;
+        return {
+            active: !!r?.active,
+            frames: r?.frames.length ?? 0,
+            truncated: !!r?.truncated,
+            startedAt: r?.startedAt ?? null,
+            elapsedMs: r?.elapsedMs ?? 0,
+            markers: r ? [...new Set(r.frames.map(f => f.marker).filter(Boolean))] : [],
+        };
+    }
+
+    _recordFrame(frame) {
+        const ok = this._recorder?.record(frame);
+        if (ok === false && this._recorder?.truncated && !this._captureLimitLogged) {
+            this._captureLimitLogged = true;
+            this.log('warn', `Captura detenida al alcanzar sus límites (${this._recorder.frames.length} comandos)`);
+        }
+        this._emitCaptureThrottled();
+    }
+
+    _emitCaptureThrottled() {
+        const now = Date.now();
+        if (now - this._captureEmitAt < 500) return;
+        this._captureEmitAt = now;
+        this._emitCapture();
+    }
+
+    _emitCapture() {
+        this._captureEmitAt = Date.now();
+        this.emit('capture', this.captureStatus());
     }
 
     /**

@@ -88,6 +88,7 @@ session
     .on('dtcs', (d) => broadcast('dtcs', d))
     .on('ecu-info', (d) => broadcast('ecu-info', d))
     .on('ecu-link', (d) => broadcast('ecu-link', d))
+    .on('capture', (s) => broadcast('capture', s))
     .on('log', (entry) => {
         (entry.level === 'warn' ? console.warn : console.log)(`[${new Date(entry.t).toLocaleTimeString()}] ${entry.msg}`);
         broadcast('log', entry);
@@ -215,6 +216,26 @@ const routes = {
         if (CLEAR_PIN) checkPin(body.pin);
         return trips.remove(String(body.id || ''));
     },
+    // ── Captura de diagnóstico (vehículos no soportados) ──────
+    // Todo de solo lectura: la captura graba lo que ya se intercambia y el
+    // descubrimiento no envía comandos de escritura, así que no llevan PIN.
+    'GET /api/capture/status': () => session.captureStatus(),
+    'POST /api/capture/start': (body) => session.startCapture({
+        ...(Number(body?.maxFrames) > 0 ? { maxFrames: Number(body.maxFrames) } : {}),
+        ...(Number(body?.maxMs) > 0 ? { maxMs: Number(body.maxMs) } : {}),
+    }),
+    'POST /api/capture/stop': () => session.stopCapture(),
+    'POST /api/capture/mark': (body) => session.markCapture(String(body?.label ?? '')),
+    'POST /api/capture/discover': (body) => session.runDiscovery({
+        ...(Number(body?.budgetMs) > 0 ? { budgetMs: Number(body.budgetMs) } : {}),
+        ...(Number(body?.probeTimeoutMs) > 0 ? { probeTimeoutMs: Number(body.probeTimeoutMs) } : {}),
+    }),
+    'POST /api/capture/bundle': (body) => session.captureBundle({
+        vehicle: body?.vehicle ?? {},
+        includeIdentifiers: !!body?.includeIdentifiers,
+        app: body?.app ?? { version: null, platform: 'server' },
+        lineage: body?.lineage ?? null,
+    }),
 };
 
 const server = http.createServer(async (req, res) => {

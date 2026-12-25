@@ -15,7 +15,10 @@ export class RemoteClient {
     constructor(baseUrl = '') {
         this.baseUrl = baseUrl;
         this.listeners = {};
-        this.capabilities = { choosePort: true, sharedSession: true, serverTrips: true };
+        // capture: el servidor expone /api/capture/* (la sesión vive allí).
+        // localProfiles: NO — los perfiles los da el servidor, así que el
+        // catálogo remoto se fusiona en su proceso, no en este navegador.
+        this.capabilities = { choosePort: true, sharedSession: true, serverTrips: true, capture: true };
     }
 
     on(event, cb) {
@@ -31,7 +34,7 @@ export class RemoteClient {
         const es = new EventSource(`${this.baseUrl}/api/events`);
         es.onopen = () => this._emit('link', { online: true });
         es.onerror = () => this._emit('link', { online: false });
-        for (const ev of ['state', 'live', 'dtcs', 'ecu-info', 'log', 'ecu-link', 'trip']) {
+        for (const ev of ['state', 'live', 'dtcs', 'ecu-info', 'log', 'ecu-link', 'trip', 'capture']) {
             es.addEventListener(ev, (e) => this._emit(ev, JSON.parse(e.data)));
         }
         this.es = es;
@@ -65,4 +68,12 @@ export class RemoteClient {
     tripList() { return this._req('GET', '/api/trips'); }
     tripDelete(id, pin) { return this._req('POST', '/api/trips/delete', { id, pin }); }
     tripCsvUrl(id) { return `${this.baseUrl}/api/trips/${encodeURIComponent(id)}.csv`; }
+
+    // ── capture (diagnóstico de ECUs desconocidas; la sesión vive en el servidor) ──
+    startCapture(opts) { return this._req('POST', '/api/capture/start', opts ?? {}); }
+    stopCapture() { return this._req('POST', '/api/capture/stop'); }
+    markCapture(label) { return this._req('POST', '/api/capture/mark', { label }); }
+    runDiscovery(opts) { return this._req('POST', '/api/capture/discover', opts ?? {}); }
+    captureStatus() { return this._req('GET', '/api/capture/status'); }
+    captureBundle(opts) { return this._req('POST', '/api/capture/bundle', opts ?? {}); }
 }

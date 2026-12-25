@@ -11,11 +11,13 @@ import { startSensorSettings } from './sensor-settings.js';
 import { startGpsSpeed, SPEED_FIELDS } from './gps-speed.js';
 import { startAlerts } from './alerts-ui.js';
 import { startCalibration } from './calibration-ui.js';
+import { startCaptureUI } from './capture-ui.js';
 import { startTrips } from './trip-ui.js';
 import { startCharts } from './charts-ui.js';
 import { startFuelUI } from './fuel-ui.js';
 import { startShopLink, appVersion } from './shop-link.js';
 import { startShopSync } from './shop-sync.js';
+import { loadEcuCatalog } from './ecu-catalog.js';
 import { sortFields, sensorZone } from './sensor-meta.js';
 import { clock, dateTime } from './time-format.js';
 import { DEFAULT_PAGE_SIZE, paginate, renderPager } from './pagination.js';
@@ -176,13 +178,24 @@ export function startApp(client) {
     $('port').addEventListener('change', () => { portHint(); render(); });
     $('refreshPorts').addEventListener('click', () => run(null, loadPorts));
 
+    // El perfil elegido se recuerda: el genérico (GENERAL) es el correcto para
+    // un vehículo desconocido, pero quien ya tiene un perfil calibrado no quiere
+    // volver a elegirlo en cada conexión.
+    const PROFILE_KEY = 'obd.profile';
+    const savedProfile = () => { try { return localStorage.getItem(PROFILE_KEY); } catch { return null; } };
+    const rememberProfile = (key) => { try { localStorage.setItem(PROFILE_KEY, key || ''); } catch { /* ignore */ } };
+
     async function loadProfiles() {
         const profiles = await client.listProfiles();
-        $('profile').innerHTML = profiles.map(p => `<option value="${esc(p.key)}">${esc(p.name)} — ${esc(p.vehicle)}</option>`).join('')
-            + `<option value="">${esc(t('conn.autoProfile'))}</option>`;
+        $('profile').innerHTML = profiles.map(p => `<option value="${esc(p.key)}">${esc(p.name)} — ${esc(p.vehicle)}</option>`).join('');
+        // El perfil guardado manda; si no hay, el que fije el cliente (la demo
+        // usa sus capturas del SIM2K-33); si no, el primero de la lista (GENERAL).
+        const preferred = savedProfile() || client.defaultProfile;
+        if (preferred && profiles.some(p => p.key === preferred)) $('profile').value = preferred;
     }
 
     $('connect').addEventListener('click', () => run($('connect'), async () => {
+        rememberProfile($('profile').value);
         await client.connect($('port').value, $('profile').value || null);
         if (state.status !== 'connected') return;
         toast(t('conn.connected'));
@@ -616,6 +629,7 @@ export function startApp(client) {
         toast,
     });
     startCalibration(client, { toast, onLog: addLog, getState: () => state, alerts });
+    startCaptureUI({ client, toast, onLog: addLog, getState: () => state });
 
     // ── Language ──────────────────────────────────────────────
     applyStatic();
@@ -645,4 +659,13 @@ export function startApp(client) {
     render();
     client.start();
     Promise.all([loadPorts(), loadProfiles()]).catch(err => toast(err.message));
+    // Catálogo remoto de perfiles: si trae nuevos o revisados, se recarga el
+    // desplegable. Sin red se siguen usando los incluidos en la app. Solo tiene
+    // sentido cuando los perfiles se resuelven en este navegador (en el cliente
+    // remoto los da el servidor).
+    if (caps.localProfiles) {
+        loadEcuCatalog({ onLog: addLog })
+            .then((r) => { if (r.added?.length || r.updated?.length) return loadProfiles(); })
+            .catch(() => { /* el catálogo incluido ya está cargado */ });
+    }
 }

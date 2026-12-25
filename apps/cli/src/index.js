@@ -8,8 +8,9 @@ import * as fs from 'fs';
 import { listPorts, NodeSerialTransport } from '@obdii/serial-node';
 import {
     ELM327,
-    OBD2_COMMANDS, KWP_COMMANDS, SENSOR_COMMANDS, ECU_ID_COMMANDS, KWP_SENSOR_BLOCKS,
-    ECU_PROFILES, KWP_DATA_BLOCKS, listProfiles, getProfile,
+    OBD2_COMMANDS, KWP_COMMANDS,
+    listProfiles, getProfile,
+    commandsFor, isKwpProfile, profileDataBlocks,
     generateHTMLReport,
 } from '@obdii/core';
 
@@ -170,11 +171,12 @@ async function readSingleCommand(cmdKey) {
         return null;
     }
 
-    // KWP-only ECUs reject OBD2 PIDs: read the value from data block 2101.
+    // KWP-only ECUs reject OBD2 PIDs: read the value from the profile's data block.
     if (elm327.mode === 'kwp2000' && !/^AT/i.test(cmd.command)) {
+        const [blockDef] = profileDataBlocks(elm327.profile);
         const fieldName = KWP_FIELD_FOR_OBD2[cmdKey];
-        if (!fieldName) {
-            printWarning(`${cmd.name}: not available on this ECU (KWP2000, no equivalent in block 2101)`);
+        if (!blockDef || !fieldName) {
+            printWarning(`${cmd.name}: not available on this ECU (KWP2000${blockDef ? ', no equivalent in the data block' : ', no calibrated data block for this profile'})`);
             if (cmdKey === 'FUEL_LEVEL') {
                 printInfo('La ECU no reporta el nivel de combustible: ningún byte de los bloques 2101/2102');
                 printInfo('se comporta como un nivel y no soporta OBD2 (PID 2F). En este tipo de vehículo');
@@ -182,13 +184,13 @@ async function readSingleCommand(cmdKey) {
             }
             return null;
         }
-        const fields = await elm327.readKWPParsedBlock(KWP_DATA_BLOCKS.BLOCK_01);
+        const fields = await elm327.readKWPParsedBlock(blockDef);
         const f = fields.find(x => x.name === fieldName);
         if (!f) {
-            printWarning(`${cmd.name}: no data from KWP block 2101`);
+            printWarning(`${cmd.name}: no data from KWP block ${blockDef.command}`);
             return null;
         }
-        const note = f.confirmed ? ' (KWP 2101)' : ' (KWP 2101, sin confirmar)';
+        const note = f.confirmed ? ` (KWP ${blockDef.command})` : ` (KWP ${blockDef.command}, sin confirmar)`;
         return { name: cmd.name + note, value: f.value, unit: f.unit, raw: '' };
     }
 
@@ -215,18 +217,21 @@ async function readSingleCommand(cmdKey) {
 async function readAllSensors() {
     printSeparator('Reading All Sensors');
 
-    // If we have an ECU profile (like SIM2K-33), strictly use KWP data blocks
-    if (elm327.profile || elm327.mode === 'kwp2000') {
+    // A KWP profile (like SIM2K-33) or a KWP2000 link: use the profile's data blocks
+    if (isKwpProfile(elm327.profile) || elm327.mode === 'kwp2000') {
+        const blocks = profileDataBlocks(elm327.profile);
+        if (blocks.length === 0) {
+            printWarning('This ECU speaks KWP2000 but the profile has no calibrated data blocks.');
+            printInfo('Nothing to decode: use "Read KWP Data Blocks (Live)" to capture the raw bytes.');
+            return;
+        }
         const profileName = elm327.profile?.name || 'KWP2000';
         printInfo(`Using KWP2000 data blocks (profile: ${profileName})...`);
         console.log();
 
         let decodedCount = 0;
 
-        for (const blockKey of KWP_SENSOR_BLOCKS) {
-            const blockDef = KWP_DATA_BLOCKS[blockKey];
-            if (!blockDef) continue;
-
+        for (const blockDef of blocks) {
             console.log(`  ${C.bold}${blockDef.name}${C.reset}  ${C.dim}(${blockDef.command})${C.reset}`);
             const raw = await elm327.readKWPDataBlock(blockDef.id);
 
@@ -294,11 +299,12 @@ async function readAllSensors() {
         console.log();
     }
 
-    console.log(`  ${C.dim}Reading ${SENSOR_COMMANDS.length} sensors...${C.reset}\n`);
+    const liveCmds = commandsFor(elm327.profile?.commands, { group: 'live', protocol: 'obd2' });
+    console.log(`  ${C.dim}Reading ${liveCmds.length} sensors...${C.reset}\n`);
 
     let successCount = 0;
-    for (const cmdKey of SENSOR_COMMANDS) {
-        const result = await readSingleCommand(cmdKey);
+    for (const cmd of liveCmds) {
+        const result = await readSingleCommand(cmd.key);
         if (result) {
             printValue(result.name, result.value, result.unit);
             successCount++;
@@ -311,7 +317,7 @@ async function readAllSensors() {
         printInfo('Your vehicle may use non-standard PIDs.');
         printInfo('Try "Scan Services" (option 15) to discover supported commands.');
     } else {
-        printSuccess(`${successCount}/${SENSOR_COMMANDS.length} sensors read successfully`);
+        printSuccess(`${successCount}/${liveCmds.length} sensors read successfully`);
     }
 }
 
@@ -322,8 +328,9 @@ async function readDTCs() {
     let obd2Result = null;
 
     // Skip ALL OBD2 commands if we have a KWP profile or are in KWP mode
-    // (elm327.mode can become 'unknown' after recovery failures even with a live KWP session)
-    const isKWP = elm327.mode === 'kwp2000' || !!elm327.profile;
+    // (elm327.mode can become 'unknown' after recovery failures even with a live KWP session).
+    // A generic profile (GENERAL) has no sessions, so it follows the detected mode.
+    const isKWP = elm327.mode === 'kwp2000' || isKwpProfile(elm327.profile);
 
     if (!isKWP) {
         // Try OBD2 Monitor Status first
@@ -351,7 +358,9 @@ async function readDTCs() {
 
         // Always re-activate the diagnostic session BEFORE reading DTCs
         // Some ECUs (like SIM2K-33) reject Service 18 if session is not fresh
-        const sessionCmds = elm327.profile?.sessions?.map(s => s.cmd) || ['1081'];
+        const sessionCmds = elm327.profile?.sessions?.length
+            ? elm327.profile.sessions.map(s => s.cmd)
+            : ['1081', '1089'];
         let sessionOk = false;
         for (const sc of sessionCmds) {
             const sr = await elm327.sendRaw(sc, 3000);
@@ -366,44 +375,40 @@ async function readDTCs() {
         const allDtcs = new Set();
         let svc18worked = false;
 
-        // Service 18: ReadDTCByStatus — try statusMask variants
-        // Format: 18 [mask] [groupH] [groupL]
-        // SIM2K-33 confirmed: mask=0x00 works. mask=0xFF returns NRC 0x12.
-        const service18Variants = [
-            { cmd: '1800FF00', label: 'mask=00 all-groups' },   // ✅ confirmed on SIM2K-33
-            { cmd: '18FFFF00', label: 'mask=FF all-groups' },   // some other ECUs
-            { cmd: '18FF0000', label: 'mask=FF powertrain' },   // some other ECUs
-        ];
+        // Service 18: ReadDTCByStatus — try the statusMask variants the profile
+        // declares. Format: 18 [mask] [groupH] [groupL]. Labels are only hint text.
+        const SVC18_LABELS = {
+            '1800FF00': 'mask=00 all-groups',   // ✅ confirmed on SIM2K-33
+            '18FFFF00': 'mask=FF all-groups',   // some other ECUs
+            '18FF0000': 'mask=FF powertrain',   // some other ECUs
+        };
+        const dtcCmds = commandsFor(elm327.profile?.commands, { group: 'dtc', protocol: 'kwp2000' });
+        const service18Variants = dtcCmds.filter(c => c.command.startsWith('18'));
+        const otherDtcCmds = dtcCmds.filter(c => !c.command.startsWith('18'));
 
         for (const variant of service18Variants) {
-            const r = await elm327.sendCommand(variant.cmd);
+            const r = await elm327.sendCommand(variant.command);
+            const label = SVC18_LABELS[variant.command] ?? variant.command;
             if (r.success) {
                 svc18worked = true;
-                const found = KWP_COMMANDS.parseDTC18(r.data);
-                printInfo(`Svc 18 [${variant.label}]: ${found.length} DTC(s) — raw: ${r.data.substring(0, 40)}`);
+                const found = variant.parse(r.data);
+                printInfo(`Svc 18 [${label}]: ${found.length} DTC(s) — raw: ${r.data.substring(0, 40)}`);
                 found.forEach(d => allDtcs.add(d));
             } else {
-                printInfo(`Svc 18 [${variant.label}]: ${r.error || r.data}`);
+                printInfo(`Svc 18 [${label}]: ${r.error || r.data}`);
             }
         }
 
         // Only try alternative services if Service 18 failed entirely
         if (!svc18worked) {
-            const kwp13 = await elm327.sendCommand(KWP_COMMANDS.READ_DTC_KWP_13.command);
-            if (kwp13.success) {
-                const found13 = KWP_COMMANDS.READ_DTC_KWP_13.parse(kwp13.data);
-                if (found13.length > 0) {
-                    printInfo(`KWP service 13: ${found13.length} DTC(s)`);
-                    found13.forEach(d => allDtcs.add(d));
-                }
-            }
-
-            const kwp17 = await elm327.sendCommand(KWP_COMMANDS.READ_DTC_STATUS_KWP.command);
-            if (kwp17.success) {
-                const found17 = KWP_COMMANDS.READ_DTC_STATUS_KWP.parse(kwp17.data);
-                if (found17.length > 0) {
-                    printInfo(`KWP service 17: ${found17.length} DTC(s)`);
-                    found17.forEach(d => allDtcs.add(d));
+            for (const def of otherDtcCmds) {
+                const r = await elm327.sendCommand(def.command);
+                if (r.success) {
+                    const found = def.parse(r.data);
+                    if (found.length > 0) {
+                        printInfo(`KWP service ${def.command.slice(0, 2)}: ${found.length} DTC(s)`);
+                        found.forEach(d => allDtcs.add(d));
+                    }
                 }
             }
         }
@@ -648,7 +653,9 @@ async function readECUInfoMenu() {
         console.log();
         printSeparator('Profile Info');
         printValue('ECU Model', elm327.profile.name);
-        printValue('Part Numbers', elm327.profile.partNumbers.join(', '));
+        if (elm327.profile.partNumbers?.length) {
+            printValue('Part Numbers', elm327.profile.partNumbers.join(', '));
+        }
         printValue('Vehicle', elm327.profile.vehicle);
     }
 }
@@ -656,10 +663,15 @@ async function readECUInfoMenu() {
 async function readKWPLiveData() {
     printSeparator('KWP2000 Live Data (Service 21)');
 
-    for (const blockKey of KWP_SENSOR_BLOCKS) {
-        const blockDef = KWP_DATA_BLOCKS[blockKey];
-        if (!blockDef) continue;
+    const blocks = profileDataBlocks(elm327.profile);
+    if (blocks.length === 0) {
+        printWarning('The active profile has no calibrated data blocks.');
+        printInfo('Select an ECU profile with blocks (e.g. SIM2K-33), or capture the');
+        printInfo('raw bytes with "Send Custom Command" (2101, 2102, 2103…) for calibration.');
+        return;
+    }
 
+    for (const blockDef of blocks) {
         console.log();
         console.log(`  ${C.cyan}${C.bold}── ${blockDef.name} (${blockDef.command}) ──${C.reset}`);
 
@@ -723,7 +735,8 @@ function fmtNum(v) {
  */
 async function buildLiveSampler() {
     if (elm327.mode === 'kwp2000') {
-        const blockDef = KWP_DATA_BLOCKS.BLOCK_01;
+        const [blockDef] = profileDataBlocks(elm327.profile);
+        if (!blockDef) return null;   // generic profile: nothing calibrated to decode
         return {
             source: `KWP2000 bloque ${blockDef.command}`,
             sample: async () => {
@@ -735,8 +748,7 @@ async function buildLiveSampler() {
 
     // OBD2: probe once, then poll only the PIDs that answered.
     const working = [];
-    for (const key of SENSOR_COMMANDS) {
-        const cmd = OBD2_COMMANDS[key];
+    for (const cmd of commandsFor(elm327.profile?.commands, { group: 'live', protocol: 'obd2' })) {
         const r = await elm327.sendCommand(cmd.command);
         if (r.success) {
             try { if (cmd.parse(r.data) != null) working.push(cmd); } catch { /* skip */ }
@@ -769,6 +781,12 @@ async function liveMonitor(rl) {
 
     try {
         printInfo('Preparando lectura...');
+        if (elm327.mode === 'kwp2000' && profileDataBlocks(elm327.profile).length === 0) {
+            printWarning('La ECU habla KWP2000 pero el perfil no tiene bloques calibrados:');
+            printInfo('no hay offsets conocidos para decodificar. Usa "Read KWP Data Blocks"');
+            printInfo('para volcar los bytes crudos y calibrar un perfil nuevo.');
+            return;
+        }
         const sampler = await buildLiveSampler();
         if (!sampler) {
             printWarning('La ECU no devolvió datos en vivo. ¿Está el contacto en ON?');
@@ -998,24 +1016,26 @@ export async function main() {
         if (!portPath) { rl.close(); return; }
 
         // ── ECU Profile Selection ──
-        let selectedProfile = null;
+        // GENERAL is the default: auto-detect plus the standard command catalog,
+        // which is what a vehicle from another brand needs before any calibration.
+        let selectedProfile = getProfile('GENERAL');
         const profiles = listProfiles();
-        if (profiles.length > 0) {
+        if (profiles.length > 1) {
             printSeparator('ECU Profile');
-            console.log(`  ${C.cyan}0.${C.reset} ${C.bold}Auto-detect${C.reset} ${C.dim}(generic, slower)${C.reset}`);
             profiles.forEach((p, i) => {
-                console.log(`  ${C.cyan}${i + 1}.${C.reset} ${C.bold}${p.name}${C.reset} ${C.dim}— ${p.vehicle}${C.reset}`);
+                const def = i === 0 ? ` ${C.green}(default)${C.reset}` : '';
+                console.log(`  ${C.cyan}${i}.${C.reset} ${C.bold}${p.name}${C.reset} ${C.dim}— ${p.vehicle}${C.reset}${def}`);
                 console.log(`     ${C.dim}${p.description}${C.reset}`);
             });
             console.log();
-            const profileChoice = await ask(rl, `  Select ECU profile (0-${profiles.length}): `);
-            const profileIdx = parseInt(profileChoice);
-            if (profileIdx > 0 && profileIdx <= profiles.length) {
-                selectedProfile = getProfile(profiles[profileIdx - 1].key);
-                printSuccess(`Selected: ${selectedProfile.name}`);
+            const profileChoice = await ask(rl, `  Select ECU profile (0-${profiles.length - 1}, Enter = 0): `);
+            const profileIdx = profileChoice.trim() === '' ? 0 : parseInt(profileChoice, 10);
+            if (Number.isInteger(profileIdx) && profileIdx >= 0 && profileIdx < profiles.length) {
+                selectedProfile = getProfile(profiles[profileIdx].key);
             } else {
-                printInfo('Using auto-detect mode');
+                printWarning(`Invalid choice; using ${selectedProfile.name}`);
             }
+            printSuccess(`Profile: ${selectedProfile.name}`);
         }
 
         const connected = await connectToDevice(rl, portPath, selectedProfile);
