@@ -424,41 +424,30 @@ La aplicación web instalable está publicada en: https://rdsslab.github.io/obd2
 
 <table>
   <tr>
-    <td align="center"><b>🔌 Conexión</b><br><img src="docs/images/pwa-conn.png" alt="Pantalla de conexión al ELM327" width="100%"/></td>
-    <td align="center"><b>🛠️ Mantenimiento</b><br><img src="docs/images/pwa-maint.png" alt="Registro de mantenimientos y recordatorios" width="100%"/></td>
+    <td><b>🔌 Conexión</b><br><img src="docs/images/pwa-conn.png" alt="Pantalla de conexión al ELM327" width="100%"/></td>
+    <td><b>📊 Tiempo real</b><br><img src="docs/images/pwa-live.png" alt="Sensores del motor en tiempo real" width="100%"/></td>
+    <td><b>📈 Gráficas</b><br><img src="docs/images/pwa-charts.png" alt="Gráficas históricas de sensores" width="100%"/></td>
+  </tr>
+  <tr>
+    <td><b>🚗 Perfil</b><br><img src="docs/images/pwa-profile.png" alt="Datos del vehículo y perfil" width="100%"/></td>
+    <td><b>🛠️ Mantenimiento</b><br><img src="docs/images/pwa-maint.png" alt="Registro de mantenimientos y recordatorios" width="100%"/></td>
+    <td><b>⛽ Combustible</b><br><img src="docs/images/pwa-fuel.png" alt="Tanqueos y consumo de combustible" width="100%"/></td>
+  </tr>
+  <tr>
+    <td><b>⚠️ Códigos DTC</b><br><img src="docs/images/pwa-dtc.png" alt="Lectura y borrado de códigos de error" width="100%"/></td>
+    <td><b>🔧 ECU</b><br><img src="docs/images/pwa-ecu.png" alt="Información del módulo de control del motor" width="100%"/></td>
+    <td><b>⏺️ Grabar</b><br><img src="docs/images/pwa-rec.png" alt="Registro de viajes y datos de sensores" width="100%"/></td>
+  </tr>
+  <tr>
+    <td><b>⚙️ Ajustes</b><br><img src="docs/images/pwa-cfg.png" alt="Configuración de la aplicación" width="100%"/></td>
+    <td><b>📋 Registro</b><br><img src="docs/images/pwa-log.png" alt="Historial de eventos y alertas" width="100%"/></td>
+    <td></td>
   </tr>
 </table>
 
 > Prueba la PWA ahora mismo y lleva el diagnóstico OBD2 en tu móvil sin instalar nada. Ideal para talleres y usuarios finales.
 
----
-
-### 🖼️ Vista previa de todas las pantallas de la PWA
-
-<table>
-  <tr>
-    <td><b>🔌 Conexión</b><br>Selecciona y conecta tu adaptador ELM327 (Bluetooth o USB).<br><img src="docs/images/pwa-conn.png" alt="Pantalla de conexión al ELM327" width="100%"/></td>
-    <td><b>📊 Tiempo real</b><br>Sensores del motor en vivo: RPM, velocidad, temperatura, voltaje y más.<br><i>Captura con ELM327 real conectado.</i></td>
-    <td><b>📈 Gráficas</b><br>Planos cartesianos por sensor con ventana de tiempo y ejes configurables.<br><i>Captura con ELM327 real conectado.</i></td>
-  </tr>
-  <tr>
-    <td><b>🚗 Perfil</b><br>Datos del vehículo: alias, combustible, tanque, kilometraje.<br><i>Captura con ELM327 real conectado.</i></td>
-    <td><b>🛠️ Mantenimiento</b><br>Registro de mantenimientos, recordatorios y historial de servicios.<br><img src="docs/images/pwa-maint.png" alt="Registro de mantenimientos y recordatorios" width="100%"/></td>
-    <td><b>⛽ Combustible</b><br>Tanqueos, consumo, costo por kilómetro y gráfica de eficiencia.<br><i>Captura con ELM327 real conectado.</i></td>
-  </tr>
-  <tr>
-    <td><b>⚠️ Códigos DTC</b><br>Lectura y borrado seguro de códigos de error con explicaciones en español.<br><i>Captura con ELM327 real conectado.</i></td>
-    <td><b>🔧 ECU</b><br>Identificación del módulo de control (servicio 1A): proveedor, número de parte, software.<br><i>Captura con ELM327 real conectado.</i></td>
-    <td><b>⏺️ Grabar</b><br>Registro de viajes con sensores, eventos y datos GPS.<br><i>Captura con ELM327 real conectado.</i></td>
-  </tr>
-  <tr>
-    <td><b>⚙️ Ajustes</b><br>Idioma, sensores visibles, umbrales de alertas y calibración GPS.<br><i>Captura con ELM327 real conectado.</i></td>
-    <td><b>📋 Registro</b><br>Historial de eventos, conexiones, lecturas y alertas del dispositivo.<br><i>Captura con ELM327 real conectado.</i></td>
-    <td></td>
-  </tr>
-</table>
-
-Todas las pantallas están disponibles directamente en tu navegador móvil o de escritorio, sin instalar nada adicional. Las capturas mostradas son con datos reales de conexión y mantenimiento; el resto de pantallas requieren un adaptador ELM327 conectado al vehículo para mostrar datos.
+Las capturas mostradas son con datos simulados (modo demostración). Conecta tu adaptador ELM327 real para ver los datos de tu vehículo.
 
 ---
 
