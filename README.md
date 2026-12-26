@@ -422,25 +422,73 @@ Este proyecto está bajo la Licencia ISC. Consúltalo en el archivo `package.jso
 
 La aplicación web instalable está publicada en: https://rdsslab.github.io/obd2-garage/
 
+### 🖼️ Vista previa de todas las pantallas de la PWA
+
+Cada captura incluye una nota para agentes de IA: indica cómo navegar hasta esa pantalla y qué se necesita para regenerar la imagen en el futuro.
+
 <table>
   <tr>
-    <td><b>🔌 Conexión</b><br><img src="docs/images/pwa-conn.png" alt="Pantalla de conexión al ELM327" width="100%"/></td>
-    <td><b>📊 Tiempo real</b><br><img src="docs/images/pwa-live.png" alt="Sensores del motor en tiempo real" width="100%"/></td>
-    <td><b>📈 Gráficas</b><br><img src="docs/images/pwa-charts.png" alt="Gráficas históricas de sensores" width="100%"/></td>
+    <td>
+      <b>🔌 Conexión</b><br>
+      <img src="docs/images/pwa-conn.png" alt="Pantalla de conexión al ELM327" width="100%"/><br>
+      <small>Navegar: botón `data-tab="conn"` o URL `#conn`. Muestra lista de puertos COM/Bluetooth y botón Conectar. Para actualizar: abrir la PWA, pulsar pestaña Conexión, capturar pantalla.</small>
+    </td>
+    <td>
+      <b>📊 Tiempo real</b><br>
+      <img src="docs/images/pwa-live.png" alt="Sensores del motor en tiempo real" width="100%"/><br>
+      <small>Navegar: botón `data-tab="live"` o URL `#live`. Muestra sensores RPM, velocidad, temperatura, voltaje en tiempo real. Para actualizar: con ELM327 real conectado o modo demo (`?vivo=1`), pulsar pestaña Tiempo real.</small>
+    </td>
+    <td>
+      <b>📈 Gráficas</b><br>
+      <img src="docs/images/pwa-charts.png" alt="Gráficas históricas de sensores" width="100%"/><br>
+      <small>Navegar: botón `data-tab="charts"` o URL `#charts`. Muestra planos cartesianos por sensor con ventana de tiempo. Para actualizar: con ELM327 real conectado o modo demo, pulsar pestaña Gráficas.</small>
+    </td>
   </tr>
   <tr>
-    <td><b>🚗 Perfil</b><br><img src="docs/images/pwa-profile.png" alt="Datos del vehículo y perfil" width="100%"/></td>
-    <td><b>🛠️ Mantenimiento</b><br><img src="docs/images/pwa-maint.png" alt="Registro de mantenimientos y recordatorios" width="100%"/></td>
-    <td><b>⛽ Combustible</b><br><img src="docs/images/pwa-fuel.png" alt="Tanqueos y consumo de combustible" width="100%"/></td>
+    <td>
+      <b>🚗 Perfil</b><br>
+      <img src="docs/images/pwa-profile.png" alt="Datos del vehículo y perfil" width="100%"/><br>
+      <small>Navegar: botón `data-tab="profile"` o URL `#profile`. Muestra alias, combustible, tanque, kilometraje. Para actualizar: abrir la PWA, pulsar pestaña Perfil, capturar pantalla.</small>
+    </td>
+    <td>
+      <b>🛠️ Mantenimiento</b><br>
+      <img src="docs/images/pwa-maint.png" alt="Registro de mantenimientos y recordatorios" width="100%"/><br>
+      <small>Navegar: botón `data-tab="maint"` o URL `#maint`. Muestra mantenimientos, recordatorios y historial de servicios. Para actualizar: abrir la PWA, pulsar pestaña Mantenimiento, capturar pantalla.</small>
+    </td>
+    <td>
+      <b>⛽ Combustible</b><br>
+      <img src="docs/images/pwa-fuel.png" alt="Tanqueos y consumo de combustible" width="100%"/><br>
+      <small>Navegar: botón `data-tab="fuel"` o URL `#fuel`. Muestra tanqueos, consumo y costo por kilómetro. Para actualizar: abrir la PWA, pulsar pestaña Combustible, capturar pantalla.</small>
+    </td>
   </tr>
   <tr>
-    <td><b>⚠️ Códigos DTC</b><br><img src="docs/images/pwa-dtc.png" alt="Lectura y borrado de códigos de error" width="100%"/></td>
-    <td><b>🔧 ECU</b><br><img src="docs/images/pwa-ecu.png" alt="Información del módulo de control del motor" width="100%"/></td>
-    <td><b>⏺️ Grabar</b><br><img src="docs/images/pwa-rec.png" alt="Registro de viajes y datos de sensores" width="100%"/></td>
+    <td>
+      <b>⚠️ Códigos DTC</b><br>
+      <img src="docs/images/pwa-dtc.png" alt="Lectura y borrado de códigos de error" width="100%"/><br>
+      <small>Navegar: botón `data-tab="dtc"` o URL `#dtc`. Muestra códigos de error con explicaciones en español. Para actualizar: con ELM327 real conectado o modo demo, pulsar pestaña Códigos.</small>
+    </td>
+    <td>
+      <b>🔧 ECU</b><br>
+      <img src="docs/images/pwa-ecu.png" alt="Información del módulo de control del motor" width="100%"/><br>
+      <small>Navegar: botón `data-tab="ecu"` o URL `#ecu`. Muestra identificación del módulo de control (servicio 1A). Para actualizar: con ELM327 real conectado o modo demo, pulsar pestaña ECU.</small>
+    </td>
+    <td>
+      <b>⏺️ Grabar</b><br>
+      <img src="docs/images/pwa-rec.png" alt="Registro de viajes y datos de sensores" width="100%"/><br>
+      <small>Navegar: botón `data-tab="rec"` o URL `#rec`. Muestra grabaciones de viajes con sensores y eventos. Para actualizar: abrir la PWA, pulsar pestaña Grabar, capturar pantalla.</small>
+    </td>
   </tr>
   <tr>
-    <td><b>⚙️ Ajustes</b><br><img src="docs/images/pwa-cfg.png" alt="Configuración de la aplicación" width="100%"/></td>
-    <td><b>📋 Registro</b><br><img src="docs/images/pwa-log.png" alt="Historial de eventos y alertas" width="100%"/></td>
+    <td>
+      <b>⚙️ Ajustes</b><br>
+      <img src="docs/images/pwa-cfg.png" alt="Configuración de la aplicación" width="100%"/><br>
+      <small>Navegar: botón `data-tab="cfg"` o URL `#cfg`. Muestra idioma, sensores visibles, umbrales de alertas y calibración GPS. Para actualizar: abrir la PWA, pulsar pestaña Ajustes, capturar pantalla.</small>
+    </td>
+    <td>
+      <b>📋 Registro</b><br>
+      <img src="docs/images/pwa-log.png" alt="Historial de eventos y alertas" width="100%"/><br>
+      <small>Navegar: botón `data-tab="log"` o URL `#log`. Muestra historial de eventos, conexiones y alertas. Para actualizar: abrir la PWA, pulsar pestaña Registro, capturar pantalla.</small>
+    </td>
     <td></td>
   </tr>
 </table>
