@@ -59,15 +59,29 @@ export class WebSerialTransport {
 
     async open() {
         const opts = { baudRate: this.baudRate, dataBits: 8, stopBits: 1, parity: 'none' };
+        const explainOpenError = (err) => {
+            const msg = String((err && err.message) || err || '');
+            const name = String((err && err.name) || '');
+            const busy = /busy|in use|en uso|ocupado|resource busy|already.*use|EBUSY|access is denied|EACCES/i.test(msg);
+            const gone = /not found|no such|disconnected|device has been lost|no device|ENOENT|ENODEV/i.test(msg);
+            if (busy) return new Error(`El adaptador parece estar en uso por otro dispositivo o aplicación. Cierra la otra conexión (otro celular/PC/servidor) y vuelve a intentar. Detalle: ${msg}`);
+            if (gone) return new Error(`No se encontró el adaptador o se desconectó. Verifica que esté emparejado/encendido y vuelve a elegirlo. Detalle: ${msg}`);
+            // Chrome often reports a generic NetworkError when the OS port is busy/in use.
+            if (name === 'NetworkError' && /failed to open/i.test(msg)) {
+                return new Error(`No se pudo abrir el adaptador. Suele ocurrir cuando ya está conectado a otro dispositivo/aplicación (o el puerto está ocupado). Cierra la otra conexión y vuelve a intentar. Detalle: ${msg}`);
+            }
+            return new Error(`No se pudo abrir el adaptador${name ? ` (${name})` : ''}: ${msg}`);
+        };
         try {
             await this.port.open(opts);
         } catch (err) {
-            if (!/already open/i.test(err.message)) throw new Error(`No se pudo abrir el adaptador: ${err.message}`);
+            const msg = String((err && err.message) || err || '');
+            if (!/already open/i.test(msg)) throw explainOpenError(err);
             // Left open by a previous transport (e.g. after a Bluetooth drop):
             // a stale open port has no readable stream, so close and re-open it.
             if (!this.port.readable || !this.port.writable) {
                 try { await this.port.close(); } catch { /* ignore */ }
-                try { await this.port.open(opts); } catch (e2) { throw new Error(`No se pudo abrir el adaptador: ${e2.message}`); }
+                try { await this.port.open(opts); } catch (e2) { throw explainOpenError(e2); }
             }
         }
         this.isOpen = true;

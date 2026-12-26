@@ -1,6 +1,6 @@
 {
   "name": "@obdii/pwa",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Installable web app (PWA): connects straight to the ELM327 with Web Serial; published on GitHub Pages",
   "type": "module",
   "private": true,
