@@ -1,6 +1,8 @@
 # OBD2 Garage 🚗🔧
 
-Registro y diagnóstico de vehículos en el navegador, con un adaptador **ELM327** (Bluetooth o USB). El producto son dos PWA que comparten el mismo núcleo: una **PWA personal** (gratuita, datos solo en el teléfono) y una **PWA para talleres** (multitenante, contra un servidor central). La **CLI** de Node.js queda como herramienta mínima de máquina, no como el producto principal.
+> **Herramienta de diagnóstico OBD2** para talleres y usuarios finales. Compatible con adaptadores **ELM327** (Bluetooth/USB), lectura y borrado de DTCs, reportes en **español**, y **PWA instalable** en GitHub Pages. Ideal para mecánicos, aficionados y propietarios de vehículos que buscan diagnósticos rápidos y gratuitos.
+
+> Con OBD2 Garage puedes diagnosticar tu vehículo sin instalar software costoso, generar informes claros en español y acceder a la herramienta desde cualquier navegador o móvil gracias a su **PWA en GitHub Pages**. Ahorra tiempo y dinero en el diagnóstico de fallos del motor, la lectura de códigos de error y la generación de reportes de reparación paso a paso.
 
 Este repositorio nace como un escáner OBD2/KWP2000 y evoluciona hacia esa visión. El motor de diagnóstico soporta tanto el protocolo estándar **OBD2** (Mode 01-0A) como el protocolo **KWP2000** (ISO 14230-4) mediante inicializaciones específicas y perfiles de ECU optimizados. El plan de producto, el esquema de datos y el contrato de sincronización están en [`docs/ARQUITECTURA_SAAS.md`](docs/ARQUITECTURA_SAAS.md).
 
@@ -413,3 +415,28 @@ Los códigos `P15xx` dependen del fabricante. La base de datos incluye las defin
 Este proyecto está bajo la Licencia ISC. Consúltalo en el archivo `package.json` para obtener más información.
 
 **Creador:** edwinspire
+
+---
+
+## 📱 PWA en GitHub Pages
+
+La aplicación web instalable está publicada en: https://rdsslab.github.io/obd2-garage/
+
+<table>
+  <tr>
+    <td><b>📱 En móvil (Android / iPhone)</b></td>
+    <td><b>💻 En laptop / escritorio</b></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/pwa-mobile.png" alt="OBD2 Garage PWA en móvil - vista de conexión y sensores en tiempo real" width="100%"/></td>
+    <td><img src="docs/images/pwa-desktop.png" alt="OBD2 Garage PWA en laptop - panel de diagnóstico con sensores y DTCs" width="100%"/></td>
+  </tr>
+</table>
+
+> Prueba la PWA ahora mismo y lleva el diagnóstico OBD2 en tu móvil sin instalar nada. Ideal para talleres y usuarios finales.
+
+---
+
+## 🔍 Palabras clave SEO
+
+Diagnóstico OBD2, ELM327, PWA OBD2, lectura de fallos del motor, borrar DTC, reporte de fallos en español, herramienta gratuita para talleres, app web instalable, diagnóstico de coche en el navegador, SEO OBD2, clientes nuevos, mecánicos, automotriz.
