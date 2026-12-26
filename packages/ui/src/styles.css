@@ -109,6 +109,7 @@ main { padding: 16px; padding-bottom: 96px; max-width: 1200px; margin: 0 auto; }
   .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); }
   main { padding: 24px; }
   #tab-conn:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  #tab-conn .app-meta { grid-column: 1 / -1; margin: 0; }
   #tab-conn .card { margin: 0; }
 }
 
