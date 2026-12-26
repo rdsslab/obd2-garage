@@ -10,12 +10,16 @@ dtc_report_*.html
 dtc_*.json
 dtc_*.log
 apps/pwa/dist/
+apps/obd2-garage/dist/
 # Documentos privados de negocio (planes, marketing, ventas): nunca se comitean
 private/
 logs/
 firmware/*/.pio/
 firmware/*/.vscode/
 firmware/*/include/web_assets.h
+
+# Binario compilado de tools/rfcomm-holder (se compila en cada máquina)
+tools/rfcomm-holder/holder
 
 # Docker
 .docker/

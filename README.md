@@ -75,7 +75,7 @@ Monorepo con *npm workspaces*: un núcleo independiente de la plataforma y una a
 ### Requisitos Previos
 1. **Node.js** v18 o superior instalado en el equipo.
 2. Un adaptador **ELM327 Bluetooth** conectado al puerto OBD2 del vehículo.
-3. El adaptador debe estar emparejado con tu sistema operativo antes de iniciar la aplicación. En Windows esto crea un puerto COM virtual (visible en el Administrador de Dispositivos); en Linux se crea `/dev/rfcomm0` con `rfcomm bind` (ver [docs/ESTADO_Y_PASOS.md](docs/ESTADO_Y_PASOS.md#6-usar-la-consola-y-el-servidor-en-linux-opcional)).
+3. El adaptador debe estar emparejado con tu sistema operativo antes de iniciar la aplicación. En Windows esto crea un puerto COM virtual (visible en el Administrador de Dispositivos); en Linux se crea `/dev/rfcomm0` con `npm run bt:up` (sin sudo) o con `rfcomm bind` (ver [docs/ESTADO_Y_PASOS.md](docs/ESTADO_Y_PASOS.md#6-usar-la-consola-y-el-servidor-en-linux-opcional)).
 
 ### Instalación
 
@@ -168,6 +168,16 @@ npm run pwa:build    # solo compila
 ```
 
 En Windows, el ELM327 emparejado aparece en el selector como su puerto COM (el saliente, p. ej. COM6).
+
+**Limitaciones en Linux (Bluetooth clásico / RFCOMM):**
+- La PWA directa usa **Web Serial**. En escritorio, Chrome/Edge enumeran bien adaptadores **USB** (`/dev/ttyUSB*`, `/dev/ttyACM*`), pero **no suelen listar** los TTY RFCOMM del kernel (`/dev/rfcomm*`) de un ELM327 Bluetooth clásico. En **Android** sí se puede elegir el ELM327 Bluetooth emparejado.
+- **Web Bluetooth (BLE)** (opción “Elegir adaptador Bluetooth LE (BLE)…” en la PWA) solo funciona con ELM327 **BLE/GATT** (suelen anunciar “BLE 4.0 / compatible iOS”). **No** funciona con ELM327 Bluetooth clásico SPP (mini-clones más comunes).
+- Opciones reales en Linux + BT clásico:
+  1. **Adaptador ELM327 USB** (recomendado para PWA directa en Linux).
+  2. **PWA en Android** con el mismo ELM327 BT clásico.
+  3. **Modo servidor** (abre el puerto del lado de Node, sin Web Serial): `npm run bt:up && npm run server -- --com /dev/rfcomm0` y abrir `http://localhost:3000`.
+  4. **Micro-puente local** (mantiene la PWA directa, pero requiere un proceso local mínimo): `npm run bt:up && npm run bridge -- --com /dev/rfcomm0`, luego en la PWA elegir “Puente local (/dev/rfcomm0 vía bridge)…”. Nota: si la PWA se sirve por HTTPS, el navegador puede bloquear `http://127.0.0.1` por contenido mixto; usar `http://localhost` o el modo servidor.
+- `npm run bt:up` crea `/dev/rfcomm0` sin sudo (usuario en grupo `dialout`). El nodo se libera al cerrar la última app (`RELEASE_ONHUP`); repetir `bt:up` por sesión. Ver [docs/ESTADO_Y_PASOS.md](docs/ESTADO_Y_PASOS.md#6-usar-la-consola-y-el-servidor-en-linux-opcional).
 
 **Publicación:** el workflow [.github/workflows/pages.yml](.github/workflows/pages.yml) prueba el núcleo, compila y publica `apps/pwa/dist` en GitHub Pages en cada push a `main` que toque la PWA, la interfaz o el núcleo. La compilación no usa dependencias: copia la interfaz y el núcleo y resuelve los módulos con un *import map*.
 

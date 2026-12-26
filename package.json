@@ -1,6 +1,6 @@
 {
   "name": "obdii-monorepo",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "ELM327 OBD2 / KWP2000 diagnostics: shared core plus terminal, web server, PWA and Android apps",
   "type": "module",
   "private": true,
@@ -32,9 +32,13 @@
     "heroku:logs": "heroku logs --tail",
     "release": "node apps/shop-server/src/release.js",
     "backup": "./scripts/backup.sh",
+    "bt:up": "./scripts/obd-bt.sh up",
+    "bt:status": "./scripts/obd-bt.sh status",
+    "bt:down": "./scripts/obd-bt.sh down",
     "monitor": "./scripts/monitor.sh",
     "monitor:check": "./scripts/monitor.sh check --json",
-    "monitor:alerts": "./scripts/monitor.sh alerts --json"
+    "monitor:alerts": "./scripts/monitor.sh alerts --json",
+    "bridge": "node tools/obd-bridge/bridge.mjs"
   },
   "author": "edwinspire",
   "license": "ISC",

@@ -164,10 +164,23 @@ npm start                                  # elegir /dev/rfcomm0
 npm run server -- --com /dev/rfcomm0
 ```
 - `rfcomm bind` no sobrevive a un reinicio; vuelve a ejecutarlo, o configúralo en `/etc/bluetooth/rfcomm.conf` / un servicio systemd.
+- **Sin sudo:** `npm run bt:up` (`scripts/obd-bt.sh`) crea `/dev/rfcomm0` como usuario normal — detecta la MAC del adaptador emparejado, despierta el adaptador y compila `tools/rfcomm-holder/holder.c`, que conecta la sesión RFCOMM y la transfiere al dispositivo tty con `ioctl(RFCOMMCREATEDEV)` (el kernel ≥ 6.10 exige el layout nuevo de `sockaddr_rc`: MAC antes del canal; con el layout viejo, `connect()` devuelve `EINVAL`). El nodo queda `root:dialout` modo 660: el usuario debe estar en el grupo `dialout`. Otros comandos: `npm run bt:status` y `npm run bt:down`. Ojo: al cerrar la última aplicación el nodo se destruye solo (RELEASE_ONHUP); vuelve a ejecutar `bt:up` para la siguiente sesión.
 - Lo que solo funciona en Windows:
   - La marca «BT saliente / entrante» de la lista de puertos depende del `pnpId` de Windows (`BTHENUM`). En Linux no se muestra, y no hace falta porque hay un solo puerto.
   - `tools/generate-voices.mjs` usa la voz de Windows (System.Speech). En Linux, para regenerar los WAV, habría que adaptarlo (por ejemplo con `espeak-ng` o `piper`), o generarlos en Windows. Los WAV ya están en el repositorio.
-- La PWA en Linux: Chrome de escritorio con Web Serial ve `/dev/rfcomm0` y los adaptadores USB.
+
+### Limitaciones de la PWA en Linux (BT clásico / RFCOMM)
+
+- La PWA directa usa **Web Serial**. En Linux de escritorio, Chrome/Edge enumeran adaptadores **USB** (`/dev/ttyUSB*`, `/dev/ttyACM*`), pero **no enumeran** los TTY RFCOMM del kernel (`/dev/rfcomm*`) aunque el nodo exista y tenga permisos. Por eso un ELM327 Bluetooth clásico expuesto como `/dev/rfcomm0` **no aparece** en el selector Web Serial.
+- **Web Bluetooth (BLE)** (opción de la PWA) solo sirve para ELM327 **BLE/GATT** (“BLE 4.0 / compatible iOS”). **No** sirve para adaptadores Bluetooth clásico SPP (la mayoría de mini-clones ELM327).
+- En **Android** Chrome sí puede mostrar el ELM327 Bluetooth emparejado vía Web Serial.
+
+Opciones reales:
+1. **ELM327 USB** en Linux (funciona directo con la PWA).
+2. **PWA en Android** con el mismo ELM327 BT clásico.
+3. **Modo servidor** (Node abre el puerto; sin Web Serial): `npm run bt:up && npm run server -- --com /dev/rfcomm0` → abrir `http://localhost:3000`.
+4. **Micro-puente local** (la PWA se conecta al puente por HTTP/SSE; proceso local mínimo): `npm run bt:up && npm run bridge -- --com /dev/rfcomm0` → en la PWA elegir “Puente local (/dev/rfcomm0 vía bridge)…”. Limitación: si la PWA se sirve por HTTPS, el navegador puede bloquear `http://127.0.0.1` por contenido mixto; usar `http://localhost` o el modo servidor.
+5. No hay puente userspace puro que haga visible `/dev/rfcomm0` al selector Web Serial (socat/PTY no se enumera; soluciones tipo tty0tty requieren módulo kernel/sudo). La barrera es la enumeración del navegador, no el dispositivo.
 
 ---
 

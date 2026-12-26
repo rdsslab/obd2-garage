@@ -122,3 +122,12 @@ export class WebSerialTransport {
         this.listeners.clear();
     }
 }
+
+export {
+    isWebBluetoothSupported,
+    requestBleDevice,
+    describeBleDevice,
+    WebBluetoothTransport,
+} from './bluetooth.js';
+
+export { WebBridgeTransport, DEFAULT_BRIDGE_URL } from './bridge.js';
