@@ -52,8 +52,8 @@ export class WebBridgeTransport {
             es.onmessage = (ev) => {
                 let msg;
                 try { msg = JSON.parse(ev.data); } catch { return; }
-                if (msg?.type === 'closed') { this._handleLost(); return; }
-                if (msg?.type === 'data' && msg.b64) {
+                if (msg && msg.type === 'closed') { this._handleLost(); return; }
+                if (msg && msg.type === 'data' && msg.b64) {
                     const bin = atob(msg.b64);
                     const bytes = new Uint8Array(bin.length);
                     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -66,7 +66,7 @@ export class WebBridgeTransport {
     _handleLost() {
         if (this._closing || !this.isOpen) return;
         this.isOpen = false;
-        try { this._es?.close(); } catch { /* ignore */ }
+        try { if (this._es) this._es.close(); } catch { /* ignore */ }
         this._es = null;
         this.closeListeners.forEach(cb => cb());
     }
@@ -88,7 +88,7 @@ export class WebBridgeTransport {
     async close() {
         this._closing = true;
         this.isOpen = false;
-        try { this._es?.close(); } catch { /* ignore */ }
+        try { if (this._es) this._es.close(); } catch { /* ignore */ }
         this._es = null;
         try { await fetch(`${this.baseUrl}/close`, { method: 'POST' }); } catch { /* ignore */ }
         this.listeners.clear();

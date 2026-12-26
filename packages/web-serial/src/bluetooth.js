@@ -45,7 +45,7 @@ export async function requestBleDevice() {
 
 /** Human label for a BLE device. */
 export function describeBleDevice(device) {
-    const name = device?.name || 'ELM327 BLE';
+    const name = (device && device.name) || 'ELM327 BLE';
     return `${name} (Bluetooth LE)`;
 }
 
@@ -100,7 +100,7 @@ export class WebBluetoothTransport {
     }
 
     async open() {
-        if (!this.device?.gatt) throw new Error('Dispositivo BLE no válido');
+        if (!this.device || !this.device.gatt) throw new Error('Dispositivo BLE no válido');
         this._closing = false;
         this.device.addEventListener('gattserverdisconnected', this._onDisconnect);
         this._server = await this.device.gatt.connect();
@@ -113,7 +113,7 @@ export class WebBluetoothTransport {
     }
 
     _onNotify(event) {
-        const v = event?.target?.value;
+        const v = event && event.target && event.target.value;
         if (!v) return;
         // Copy to a plain Uint8Array (DataView buffer may be shared).
         const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
@@ -150,10 +150,10 @@ export class WebBluetoothTransport {
     async close() {
         this._closing = true;
         this.isOpen = false;
-        try { this._notifiable?.removeEventListener('characteristicvaluechanged', this._onNotify); } catch { /* ignore */ }
-        try { await this._notifiable?.stopNotifications(); } catch { /* ignore */ }
-        try { this.device?.removeEventListener('gattserverdisconnected', this._onDisconnect); } catch { /* ignore */ }
-        try { this.device?.gatt?.disconnect(); } catch { /* ignore */ }
+        try { if (this._notifiable) this._notifiable.removeEventListener('characteristicvaluechanged', this._onNotify); } catch { /* ignore */ }
+        try { if (this._notifiable && this._notifiable.stopNotifications) await this._notifiable.stopNotifications(); } catch { /* ignore */ }
+        try { if (this.device) this.device.removeEventListener('gattserverdisconnected', this._onDisconnect); } catch { /* ignore */ }
+        try { if (this.device && this.device.gatt) this.device.gatt.disconnect(); } catch { /* ignore */ }
         this._server = null;
         this._writable = null;
         this._notifiable = null;

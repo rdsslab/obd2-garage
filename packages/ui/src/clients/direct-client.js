@@ -42,15 +42,15 @@ export class DirectClient {
         this.ports = [];            // SerialPort/BLE refs, index = id
         this._reportUrl = null;
         this._describePort = describePort || ((ref) => {
-            if (ref?.__kind === 'ble') return describeBleDevice(ref.device);
-            if (ref?.__kind === 'bridge') return `Puente local (${ref.url})`;
+            if (ref && ref.__kind === 'ble') return describeBleDevice(ref.device);
+            if (ref && ref.__kind === 'bridge') return `Puente local (${ref.url})`;
             return describeSerialPort(ref);
         });
         this.session = new ObdSession({
             makeTransport: makeTransport || ((ref) => {
-                const t = ref?.__kind === 'ble'
+                const t = (ref && ref.__kind === 'ble')
                     ? new WebBluetoothTransport(ref.device)
-                    : ref?.__kind === 'bridge'
+                    : (ref && ref.__kind === 'bridge')
                         ? new WebBridgeTransport(ref.url)
                         : new WebSerialTransport(ref);
                 t.onClose(() => {
@@ -109,17 +109,17 @@ export class DirectClient {
     }
 
     async listPorts() {
-        const bleRefs = this.ports.filter(p => p?.__kind === 'ble');
-        const bridgeRefs = this.ports.filter(p => p?.__kind === 'bridge');
+        const bleRefs = this.ports.filter(p => p && p.__kind === 'ble');
+        const bridgeRefs = this.ports.filter(p => p && p.__kind === 'bridge');
         this.ports = this.capabilities.webSerial === false ? [] : await getGrantedPorts();
         // Keep BLE/bridge refs picked earlier in this session (no browser list API).
         for (const r of [...bleRefs, ...bridgeRefs]) if (!this.ports.includes(r)) this.ports.push(r);
         const list = this.ports.map((p, i) => {
-            if (p?.__kind === 'ble') {
+            if (p && p.__kind === 'ble') {
                 const name = describeBleDevice(p.device);
                 return { path: String(i), label: `${name} (usado antes)`, friendlyName: name, bt: null, mac: null, isBle: true };
             }
-            if (p?.__kind === 'bridge') {
+            if (p && p.__kind === 'bridge') {
                 const name = `Puente local (${p.url})`;
                 return { path: String(i), label: `${name} (usado antes)`, friendlyName: name, bt: null, mac: null, isBridge: true };
             }
@@ -145,7 +145,7 @@ export class DirectClient {
                 ? (window.prompt('URL del puente local (bridge)', DEFAULT_BRIDGE_URL) || DEFAULT_BRIDGE_URL)
                 : DEFAULT_BRIDGE_URL;
             const ref = { __kind: 'bridge', url: String(url).replace(/\/$/, '') };
-            const existing = this.ports.find(p => p?.__kind === 'bridge' && p.url === ref.url);
+            const existing = this.ports.find(p => p && p.__kind === 'bridge' && p.url === ref.url);
             if (existing) return existing;
             this.ports.push(ref);
             return ref;
@@ -153,7 +153,7 @@ export class DirectClient {
         if (path === NEW_BLE) {
             const device = await requestBleDevice(); // must run inside the click handler
             const ref = { __kind: 'ble', device };
-            const existing = this.ports.find(p => p?.__kind === 'ble' && p.device?.id && p.device.id === device.id);
+            const existing = this.ports.find(p => p && p.__kind === 'ble' && p.device && p.device.id && p.device.id === device.id);
             if (existing) return existing;
             this.ports.push(ref);
             return ref;
