@@ -74,7 +74,9 @@ test('DirectClient over Web Serial: pick port, connect, live, DTCs, report, clea
 
     assert.equal(client.capabilities.clearNeedsPin, false);
     const ports = await client.listPorts();
-    assert.equal(ports.at(-1).path, 'new');
+    const newPort = ports.find(p => p.path === 'new');
+    assert.ok(newPort, 'opción de elegir adaptador serie/BT');
+    assert.equal(newPort.label, 'Elegir adaptador… (serie / BT emparejado)');
 
     await client.connect('new', 'SIM2K_33');
     const st = seen.state.at(-1);
