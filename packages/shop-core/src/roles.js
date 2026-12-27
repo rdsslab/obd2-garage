@@ -57,6 +57,10 @@ const GRANTS = Object.freeze({
 
     'sync.push': ['owner', 'admin', 'technician', 'reception', 'customer'],
     'sync.pull': ['owner', 'admin', 'technician', 'reception', 'customer'],
+
+    'link.read':  ['owner', 'admin', 'technician', 'reception', 'customer'],
+    'link.accept': ['customer', 'owner', 'admin', 'technician'],
+    'link.revoke': ['owner', 'admin'],
 });
 
 export const CAPABILITIES = Object.freeze(Object.keys(GRANTS));

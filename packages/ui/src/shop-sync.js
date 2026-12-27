@@ -11,7 +11,7 @@
  * envía datos del vehículo emparejado y los conserva si el vínculo cambia.
  */
 import { Outbox } from './outbox.js';
-import { loadShopLink, shopApi, SHOP_LINK_KEY, SHOP_LINK_EVENT } from './shop-link.js';
+import { loadShopLink, shopApi, RESOURCE, SHOP_LINK_KEY, SHOP_LINK_EVENT } from './shop-link.js';
 import { t } from './i18n.js';
 
 export const SHOP_OUTBOX_KEY = 'obd.shopoutbox.v1';
@@ -174,7 +174,7 @@ export function startShopSync({
         const map = readJson(RECORDING_MAP_KEY, {});
         let entry = map[data.tripId];
         if (!entry?.recordingId) {
-            const created = await shopApi(link.server, link.token, '/recordings', {
+            const created = await shopApi(link.server, link.token, RESOURCE.recordingCreate, {
                 method: 'POST',
                 body: {
                     startedAt: isoFrom(data.startedAt),
@@ -205,9 +205,10 @@ export function startShopSync({
             if (!batch.length) break;
             const first = records[entry.nextIndex];
             const last = records[entry.nextIndex + batch.length - 1];
-            const res = await shopApi(link.server, link.token, `/recordings/${entry.recordingId}/chunks`, {
+            const res = await shopApi(link.server, link.token, RESOURCE.recordingChunk, {
                 method: 'POST',
                 body: {
+                    id: entry.recordingId,
                     seq: entry.nextSeq,
                     data: batch.join('\n'),
                     sampleCount: batch.length,
@@ -238,11 +239,11 @@ export function startShopSync({
                 try {
                     if (op.entity === 'recording') await sendRecording(link, op.payload.data);
                     else if (op.entity === 'anomaly') {
-                        await shopApi(link.server, link.token, '/anomalies', {
+                        await shopApi(link.server, link.token, RESOURCE.anomaly, {
                             method: 'POST', body: op.payload.data,
                         });
                     } else {
-                        await shopApi(link.server, link.token, '/dtc-events', {
+                        await shopApi(link.server, link.token, RESOURCE.dtc, {
                             method: 'POST', body: op.payload.data,
                         });
                     }

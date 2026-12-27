@@ -4,6 +4,7 @@
   "description": "Business core for the OBD2 Garage workshop SaaS: tenancy, roles, validation and UUID v7. No I/O, no dependencies",
   "type": "module",
   "private": true,
+  "sideEffects": false,
   "main": "src/index.js",
   "exports": {
     ".": "./src/index.js",

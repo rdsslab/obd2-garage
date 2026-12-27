@@ -1,38 +1,41 @@
 # Runbooks de Operación - OBD2 Garage
 
-> **Versión:** 1.0 | **Última actualización:** 2025-12-06
+> **Versión:** 2.0 | **Última actualización:** 2026-12-26
 > **Audiencia:** DevOps, SRE, Administradores de taller
+> **Stack:** OpenFusionAPI (runtime + GUI admin) + app `obd2-garage` (endpoints
+> nativos) + PWA de taller en `/garage-admin/`. Dos PostgreSQL: plataforma y
+> taller.
 
 ---
 
 ## 1. Arquitectura de despliegue
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        INTERNET                                   │
-└──────────────────────────┬──────────────────────────────────────┘
-                           │
-              ┌────────────▼────────────┐
-              │  Heroku Router / LB     │
-              └────────────┬────────────┘
-                           │
-        ┌──────────────────┼──────────────────┐
-        ▼                  ▼                  ▼
-┌───────────────┐  ┌───────────────┐  ┌───────────────┐
-│  Web Dyno     │  │  Worker Dyno  │  │  PostgreSQL   │
-│  (Node.js)    │  │  (Jobs)       │  │  (Essential-0)│
-│  Port $PORT   │  │  (separado)   │  │  10k rows/1GB │
-└───────────────┘  └───────────────┘  └───────────────┘
-        │                  │                  │
-        └──────────────────┼──────────────────┘
-                           │
-              ┌────────────▼────────────┐
-              │  Add-ons opcionales     │
-              │  - Redis (sessions)     │
-              │  - SendGrid (email)     │
-              │  - Scheduler (cron)     │
-              └─────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│                            INTERNET                              │
+└───────────────────────────┬──────────────────────────────────────┘
+                            │
+               ┌────────────▼────────────┐
+               │  Heroku Router / LB     │
+               └────────────┬────────────┘
+                            │
+        ┌───────────────────┼───────────────────┐
+        ▼                   ▼                   ▼
+┌───────────────┐  ┌────────────────┐  ┌────────────────────┐
+│  Web Dyno     │  │  PostgreSQL    │  │  PostgreSQL        │
+│  Node 22      │  │  plataforma    │  │  taller (Garage)   │
+│  $PORT        │  │  (DATABASE)    │  │  (GARAGE_DATABASE) │
+│  /api /www    │  │                │  │                    │
+└───────────────┘  └────────────────┘  └────────────────────┘
+        │
+        ├── /                      landing
+        ├── /garage-admin/         PWA del taller (Svelte)
+        ├── /openfusionapi/        consola de administración
+        └── /api/obd2-garage/…/prd endpoints + MCP
 ```
+
+Un solo dyno sirve API, estáticos y (si se activa) las tareas interval de la
+plataforma. No hay worker separado: los jobs son `IntervalTask` de OpenFusionAPI.
 
 ---
 
@@ -40,427 +43,204 @@
 
 | Variable | Descripción | Obligatoria | Donde configurar |
 |----------|-------------|-------------|------------------|
-| `JWT_KEY` | Clave firma JWT (≥16 chars) | ✅ Prod | Heroku Config Vars |
-| `DATABASE_URL` | PostgreSQL connection string | ✅ | Heroku Postgres addon |
-| `APP_BASE_URL` | URL pública (ej. `https://mi-taller.herokuapp.com`) | ✅ | Heroku Config Vars |
-| `CORS_ORIGINS` | Orígenes permitidos (coma-separated) | ✅ | Heroku Config Vars |
-| `SMTP_*` | Configuración email notificaciones | ⚠️ Opcional | Heroku Config Vars |
-| `STRIPE_*` | Facturación automática | ⚠️ Opcional | Heroku Config Vars |
-| `ALLOW_REGISTRATION` | `true`/`false` | ✅ | Heroku Config Vars |
+| `PUBLIC_API_SERVER_HOST` | URL pública del runtime | ✅ | Config Vars / compose |
+| `JWT_KEY` | Firma de la plataforma (≥ 16 chars) | ✅ | Config Vars / compose |
+| `DATABASE_URL` | PostgreSQL de la plataforma | ✅ | addon `DATABASE` |
+| `OFAPI_ADMIN_USER` / `OFAPI_ADMIN_PASSWORD` | Admin sembrado (aprovisionamiento) | ✅ | Config Vars / compose |
+| `GARAGE_DB_URL` | PostgreSQL **exclusivo** del taller | ✅ | addon `GARAGE_DATABASE` |
+| `GARAGE_JWT_KEY` | Firma de los tokens de sesión de Garage | ✅ | Config Vars / compose |
+| `GARAGE_JOB_TOKEN` | Protege `db/init`, seed y tareas | ✅ | Config Vars / compose |
+| `GARAGE_ALLOW_REGISTRATION` | `true`/`false` (registro público) | ✅ | Config Vars / compose |
+| `GARAGE_CORS_ORIGINS` | Orígenes CORS adicionales | ⚠️ | Config Vars / compose |
+| `GARAGE_APP_BASE_URL` | URL pública (enlaces en correos) | ⚠️ | Config Vars / compose |
+| `GARAGE_SEED_DEMO` | `true` crea datos demo en el release | ⚠️ | Config Vars / compose |
+| `GARAGE_SMTP_*` | Correo de notificaciones | ⚠️ Opcional | Config Vars / compose |
+| `MAX_FILE_SIZE_UPLOAD` | Límite de carga en MB (adjuntos) | ⚠️ | Config Vars / compose |
+
+El manifiesto completo (con generadores y descripciones) está en `app.json`.
+
+> **Stripe:** el sandbox de OpenFusionAPI no expone el módulo `stripe`, así que
+> `POST /billing/checkout` responde `501 STRIPE_UNAVAILABLE`. Planes y
+> suscripción funcionan en modo local (cambio manual por admin).
 
 ---
 
 ## 3. Despliegue
 
-### 3.1 Primer despliegue (one-click)
+### 3.1 Local con Docker (pruebas)
 
 ```bash
-# Opción A: Heroku Button (ver app.json)
-# Click en "Deploy to Heroku" en README
+cp .env.example .env          # ajusta secretos
+docker compose up --build     # plataforma + 2 Postgres + PWA + instalador
+docker compose logs -f app
+```
 
-# Opción B: CLI
+El entrypoint (`docker/entrypoint.sh`), con `GARAGE_BOOTSTRAP=1`:
+1. espera a que la plataforma responda;
+2. regenera el backup con las AppVars del entorno
+   (`node apps/obd2-garage/src/build.mjs`);
+3. lo restaura (`POST /api/system/app/backup/prd`) y aplica `db/init`
+   (`node apps/obd2-garage/src/install.mjs`, con `--seed` si
+   `GARAGE_SEED_DEMO=true`).
+
+Verificación:
+
+```bash
+curl -s http://localhost:8787/api/obd2-garage/health/prd
+# {"ok":true,"service":"obd2-garage","schema":9,"database":"ok",...}
+open http://localhost:8787/garage-admin/
+```
+
+Reinicio limpio (borra volúmenes y vuelve a sembrar):
+
+```bash
+docker compose down -v && docker compose up --build
+```
+
+### 3.2 Heroku (producción)
+
+```bash
 heroku create mi-taller --stack container
-heroku addons:create heroku-postgresql:essential-0
-heroku config:set JWT_KEY="$(openssl rand -hex 32)"
-heroku config:set APP_BASE_URL="https://mi-taller.herokuapp.com"
-heroku config:set CORS_ORIGINS="https://mi-taller.herokuapp.com"
+heroku addons:create heroku-postgresql:essential-0 --as DATABASE
+heroku addons:create heroku-postgresql:essential-0 --as GARAGE_DATABASE
+
+# Config vars (app.json las declara; GARAGE_DB_URL se copia del addon)
+heroku config:set \
+  PUBLIC_API_SERVER_HOST="https://mi-taller.herokuapp.com" \
+  JWT_KEY="$(openssl rand -hex 32)" \
+  OFAPI_ADMIN_USER="admin" \
+  OFAPI_ADMIN_PASSWORD="$(openssl rand -base64 24)" \
+  OFAPI_SEED_ACCOUNTS="admin" \
+  GARAGE_DB_URL="$(heroku config:get GARAGE_DATABASE_URL -a mi-taller)" \
+  GARAGE_JWT_KEY="$(openssl rand -hex 32)" \
+  GARAGE_JOB_TOKEN="$(openssl rand -hex 24)" \
+  GARAGE_ALLOW_REGISTRATION="false" \
+  GARAGE_CORS_ORIGINS="https://mi-taller.herokuapp.com" \
+  GARAGE_APP_BASE_URL="https://mi-taller.herokuapp.com" \
+  GARAGE_SEED_DEMO="false" \
+  -a mi-taller
+
 git push heroku main
 ```
 
-### 3.2 Despliegue continuo
-
-```bash
-# Automático en push a main (GitHub Actions recomendado)
-# Manual:
-git push heroku main
-# Ver logs:
-heroku logs --tail -a mi-taller
-```
+El `release` (`scripts/heroku-release.sh`) regenera el backup con esas config
+vars, lo restaura y ejecuta `db/init`. Es idempotente: puedes relanzarlo con
+`heroku run bash scripts/heroku-release.sh -a mi-taller`.
 
 ### 3.3 Verificación post-deploy
 
 ```bash
-# Health check
-curl https://mi-taller.herokuapp.com/api/obd2-garage/health
-# Debe responder: {"status":"ok","schema":9,"version":"..."}
+BASE=https://mi-taller.herokuapp.com
 
-# Migraciones (ejecutadas automáticamente en release phase)
-heroku run node apps/shop-server/src/release.js -a mi-taller
+curl -s "$BASE/api/obd2-garage/health/prd"
+# {"ok":true,"schema":9,"database":"ok","build":"1.0.0"}
+
+# Seed demo solo en entornos de prueba (requiere el job token)
+curl -s -X POST "$BASE/api/obd2-garage/seed/demo/prd" \
+  -H "content-type: application/json" \
+  -H "x-garage-job-token: $GARAGE_JOB_TOKEN" \
+  -d '{}'
+
+# Consola de administración y PWA
+open "$BASE/openfusionapi/"
+open "$BASE/garage-admin/"
 ```
 
 ---
 
-## 4. Jobs programados (Worker Dyno)
+## 4. Tareas programadas
 
-| Job | Frecuencia | Qué hace | Comando |
-|-----|------------|----------|---------|
-| `notification-dispatch` | Cada 5 min | Envía cola de emails con reintentos | Incluido en web dyno |
-| `maintenance-reminders` | Diario 06:00 | Genera recordatorios y emails | Incluido en web dyno |
-
-### Separar worker (recomendado en prod)
+Las tareas son `IntervalTask` de OpenFusionAPI (se crean y gestionan desde la
+consola `/openfusionapi/`, app `system` → interval tasks). Las de Garage
+(`notification-dispatch`, `maintenance-reminders`, `purge`) se protegen con
+`X-Garage-Job-Token`.
 
 ```bash
-# Escalar worker separado
-heroku ps:scale worker=1 -a mi-taller
-
-# Ver logs del worker
-heroku logs --tail --dyno=worker -a mi-taller
-```
-
-**Procfile:**
-```
-web: node apps/shop-server/src/index.js
-worker: node apps/shop-server/src/worker.js
-release: node apps/shop-server/src/release.js
+# Lanzar una tarea ahora (desde la consola o la API de la plataforma)
+# Ver logs del scheduler:
+heroku logs --tail -a mi-taller | grep -i interval
 ```
 
 ---
 
 ## 5. Backups
 
-### 5.1 Automáticos (Heroku Postgres)
+### 5.1 Heroku Postgres (automático)
 
-- **Essential-0**: Backups diarios automáticos, retención 7 días
-- **Recuperación**: `heroku pg:backups:restore DATABASE_URL '<backup_id>' -a mi-taller`
+- `essential-0`: backups diarios, retención 7 días.
+- Restaurar: `heroku pg:backups:restore 'DATABASE_URL' '<backup_id>' -a mi-taller`
+- Idem para el addon del taller (`GARAGE_DATABASE_URL`).
 
-### 5.2 Manuales (script incluido)
+### 5.2 Manuales
 
 ```bash
-# Backup local (SQLite)
-./scripts/backup.sh local
-
-# Backup PostgreSQL (Heroku/Docker)
-./scripts/backup.sh heroku
-
-# Con cifrado GPG
-./scripts/backup.sh heroku --encrypt
-# Requiere: GPG_RECIPIENT=tu@email.com
-
-# Subida a S3 (configurar BACKUP_S3_BUCKET)
-BACKUP_S3_BUCKET=mi-bucket ./scripts/backup.sh heroku
+./scripts/backup.sh heroku            # pg_dump de las dos bases
+./scripts/backup.sh heroku --encrypt  # requiere GPG_RECIPIENT
 ```
 
-### 5.3 Restauración
+### 5.3 La app (endpoints + AppVars)
+
+El backup de la app es un JSON versionable (`apps/obd2-garage/dist/garage.app.json`,
+generado; no se commitea). Restaurarlo es idempotente por `idapp`/`resource`:
 
 ```bash
-# Heroku (desde backup automático)
-heroku pg:backups:restore DATABASE_URL 'b001' -a mi-taller --confirm mi-taller
-
-# Desde archivo local (SQLite)
-sqlite3 data/shop.sqlite3 ".restore backups/shop-sqlite-20251206-120000.sqlite3"
-
-# Desde dump PostgreSQL
-pg_restore --clean --if-exists --no-owner --dbname="$DATABASE_URL" backup.dump
+node apps/obd2-garage/src/install.mjs --base "$BASE" --backup ruta.json
 ```
 
 ---
 
-## 6. Monitoreo y Alertas
+## 6. Monitoreo y alertas
 
 ### 6.1 Health checks
 
 ```bash
-# Endpoint público
-curl https://mi-taller.herokuapp.com/api/obd2-garage/health
+curl -s "$BASE/api/obd2-garage/health/prd"
+# {"ok":true,"service":"obd2-garage","schema":9,"database":"ok","build":"1.0.0"}
 
-# Respuesta esperada:
-# {"status":"ok","schema":9,"version":"1.0.0","uptime":12345}
-
-# Admin health (requiere auth)
-curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-     -H "X-Org-Id: $ORG_ID" \
-     https://mi-taller.herokuapp.com/api/obd2-garage/admin/health
+# Con la base sin configurar responde database:"not_configured" (no 500).
 ```
 
-### 6.2 Script de monitoreo incluido
+### 6.2 Script de monitoreo
 
 ```bash
-# Check completo (exit code 0 = OK)
-./scripts/monitor.sh check
-
-# Formato JSON para ingestar en Datadog/Prometheus/Grafana
-./scripts/monitor.sh check --json
-
-# Métricas de negocio (requiere admin token)
-MONITOR_ADMIN_TOKEN=$TOKEN MONITOR_ADMIN_ORG=$ORG_ID \
-./scripts/monitor.sh metrics
-
-# Alertas (exit code 1 si hay alertas)
-./scripts/monitor.sh alerts --json
+./scripts/monitor.sh check            # exit 0 = OK
+./scripts/monitor.sh check --json     # para Datadog/Prometheus/Grafana
+./scripts/monitor.sh alerts --json    # exit 1 si hay alertas
 ```
 
-### 6.3 Métricas clave a vigilar
+Ajusta `MONITOR_BASE_URL` (por defecto la URL local) y, si quieres métricas de
+negocio, `MONITOR_ADMIN_TOKEN` + `MONITOR_ADMIN_ORG`.
 
-| Métrica | Umbral Warning | Umbral Crítico | Acción |
-|---------|----------------|----------------|--------|
-| Latencia p95 /health | > 200ms | > 500ms | Revisar DB / escalar |
-| Latencia p95 /vehicles | > 300ms | > 800ms | Índices / cache |
-| Error rate 5xx | > 1% | > 5% | Revisar logs / rollback |
-| Cola notificaciones failed | > 0 | > 10 | Revisar SMTP / reintentar |
-| Uso disco | > 80% | > 90% | Limpiar logs / escalar storage |
-| Memoria RSS | > 80% | > 90% | Reiniciar dyno / memory leak |
+### 6.3 Métricas clave
 
-### 6.4 Integración con servicios externos
+| Métrica | Warning | Crítico | Acción |
+|---------|---------|---------|--------|
+| Latencia p95 `/health` | > 200 ms | > 500 ms | Revisar DB / escalar |
+| Latencia p95 `/vehicles/list` | > 300 ms | > 800 ms | Índices / caché |
+| Error rate 5xx | > 1 % | > 5 % | Revisar logs / rollback |
+| Cola de notificaciones `failed` | > 0 | > 10 | Revisar SMTP / reintentar |
+| Conexiones Postgres del taller | > 80 % del max | > 90 % | Revisar pool / escalar |
+| Memoria RSS del dyno | > 80 % | > 90 % | Reiniciar dyno |
 
-**Datadog / New Relic / Grafana:**
-```bash
-# En cron cada 5 min
-*/5 * * * * /app/scripts/monitor.sh check --json | curl -X POST -H "Content-Type: application/json" -d @- https://api.datadoghq.com/api/v1/series?api_key=$DD_API_KEY
-```
-
-**PagerDuty / Opsgenie:**
-```bash
-# Alertas críticas
-./scripts/monitor.sh alerts --json | jq -e '.status == "alerting"' && \
-  curl -X POST -H "Content-Type: application/json" \
-  -d '{"routing_key":"...","event_action":"trigger","payload":{"summary":"OBD2 Garage Alert","severity":"critical","source":"monitor.sh"}}' \
-  https://events.pagerduty.com/v2/enqueue
-```
-
----
-
-## 7. Operaciones comunes
-
-### 7.1 Cambio de plan (manual - sin Stripe)
+### 6.4 Logs
 
 ```bash
-# Solo owner/admin via API
-curl -X POST https://mi-taller.herokuapp.com/api/obd2-garage/billing/checkout \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Org-Id: $ORG_ID" \
-  -H "Content-Type: application/json" \
-  -d '{"planCode": "pro"}'
-```
-
-### 7.2 Purga de retención (datos de sincronización)
-
-```bash
-# Dry-run primero
-curl -X POST https://mi-taller.herokuapp.com/api/obd2-garage/admin/retention/purge \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Org-Id: $ORG_ID" \
-  -H "Content-Type: application/json" \
-  -d '{"days": 180, "dryRun": true}'
-
-# Ejecutar (auditado)
-curl -X POST ... -d '{"days": 180, "dryRun": false}'
-```
-
-### 7.3 Purga de datos de negocio
-
-```bash
-# Dry-run: cuenta sin borrar
-curl -X POST .../admin/business-data/purge \
-  -d '{"from": "2024-01-01", "to": "2024-12-31", "dryRun": true}'
-
-# Ejecutar
-curl -X POST ... -d '{"from": "2024-01-01", "to": "2024-12-31", "dryRun": false}'
-```
-
-### 7.4 Reintentar notificaciones fallidas
-
-```bash
-curl -X POST https://mi-taller.herokuapp.com/api/obd2-garage/notifications/retry-failed \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Org-Id: $ORG_ID"
-```
-
-### 7.5 Probar SMTP
-
-```bash
-curl -X POST https://mi-taller.herokuapp.com/api/obd2-garage/notifications/test \
-  -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Org-Id: $ORG_ID" \
-  -H "Content-Type: application/json" \
-  -d '{"toEmail": "admin@mi-taller.com"}'
-```
-
----
-
-## 8. Troubleshooting
-
-### 8.1 App no arranca (crashloop)
-
-```bash
-# Ver logs
 heroku logs --tail -a mi-taller
-
-# Causas comunes:
-# - JWT_KEY no definida o < 16 chars
-# - DATABASE_URL no accesible (SSL, firewall)
-# - Migración fallida (ver release phase logs)
+docker compose logs -f app
 ```
 
-### 8.2 Latencia alta / Timeouts
-
-```bash
-# Verificar conexiones DB
-heroku pg:info -a mi-taller
-# Conexiones activas vs límite (Essential-0: 20)
-
-# Ver queries lentas
-heroku pg:diagnose -a mi-taller
-
-# Escalar dyno
-heroku ps:scale web=2 -a mi-taller
-```
-
-### 8.3 Emails no se envían
-
-```bash
-# Ver cola
-curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Org-Id: $ORG_ID" \
-  https://mi-taller.herokuapp.com/api/obd2-garage/notifications?status=failed
-
-# Probar SMTP
-curl -X POST .../notifications/test -d '{"toEmail":"test@domain.com"}'
-
-# Verificar vars SMTP
-heroku config:get SMTP_HOST SMTP_PORT SMTP_USER -a mi-taller
-```
-
-### 8.4 Aislamiento de datos (org A ve datos de org B)
-
-```bash
-# Verificar en logs de auditoría
-curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Org-Id: $ORG_ID" \
-  https://mi-taller.herokuapp.com/api/obd2-garage/admin/audit?entity=vehicle&limit=50
-
-# Test automatizado
-./scripts/monitor.sh check --json | jq '.checks[] | select(.check=="auth")'
-```
+Los errores de Garage incluyen `trace_id` en la respuesta; la plataforma
+guarda el histórico de peticiones en `/openfusionapi/` (logs).
 
 ---
 
-## 9. Escalado y Capacidad
+## 7. Incidentes frecuentes
 
-### 9.1 Límites por plan (configurables en `plan.limits_json`)
-
-| Plan | Vehículos | Usuarios | Ubicaciones | Storage | Emails/mes |
-|------|-----------|----------|-------------|---------|------------|
-| free | 3 | 1 | 1 | 0.5 GB | 50 |
-| starter | 25 | 3 | 2 | 2 GB | 200 |
-| pro | 100 | 10 | 5 | 10 GB | 1,000 |
-| business | 500 | 25 | 10 | 50 GB | 5,000 |
-| enterprise | 2,000 | 100 | 50 | 200 GB | 20,000 |
-
-### 9.2 Escalado vertical (dyno size)
-
-```bash
-# Eco -> Basic -> Standard-1x -> Standard-2x -> Performance-M/L
-heroku ps:resize web=standard-1x -a mi-taller
-```
-
-### 9.3 Escalado horizontal (dyno count)
-
-```bash
-# Web dynos (stateless, compartir sesión via DB)
-heroku ps:scale web=3 -a mi-taller
-
-# Worker dynos (jobs)
-heroku ps:scale worker=2 -a mi-taller
-```
-
-### 9.4 PostgreSQL upgrade
-
-```bash
-# Essential-0 -> Essential-1 -> Standard-0 -> Standard-2 -> Premium
-heroku addons:upgrade heroku-postgresql:standard-0 -a mi-taller
-```
-
----
-
-## 10. Seguridad
-
-### 10.1 Rotación de secretos
-
-```bash
-# JWT_KEY (cada 90 días)
-heroku config:set JWT_KEY="$(openssl rand -hex 32)" -a mi-taller
-# Requiere reinicio: heroku restart -a mi-taller
-
-# SMTP Password
-heroku config:set SMTP_PASS="nueva-password" -a mi-taller
-
-# Stripe
-heroku config:set STRIPE_SECRET_KEY="sk_live_..." -a mi-taller
-```
-
-### 10.2 Auditoría de accesos
-
-```bash
-# Ver últimos 100 eventos de auditoría
-curl -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H "X-Org-Id: $ORG_ID" \
-  "https://mi-taller.herokuapp.com/api/obd2-garage/admin/audit?limit=100"
-
-# Filtrar por acción
-curl ... "/admin/audit?action=vehicle.create&limit=50"
-```
-
-### 10.3 CORS y orígenes permitidos
-
-```bash
-# Verificar configuración
-heroku config:get CORS_ORIGINS -a mi-taller
-
-# Actualizar (añadir dominio nuevo)
-heroku config:set CORS_ORIGINS="https://mi-taller.herokuapp.com,https://app.mi-taller.com" -a mi-taller
-```
-
----
-
-## 11. Contactos y Escalamiento
-
-| Nivel | Contacto | Canal | SLA |
-|-------|----------|-------|-----|
-| L1 - Monitor | DevOps de guardia | PagerDuty / Slack | 15 min |
-| L2 - DevOps Lead | Equipo plataforma | Teléfono / Slack | 1 hora |
-| L3 - Arquitectura | Tech Lead | Teléfono | 4 horas |
-| Proveedor Heroku | Support | Ticket / Chat | Según plan |
-
----
-
-## 12. Checklist de mantenimiento mensual
-
-- [ ] Revisar backups automáticos (Heroku PG)
-- [ ] Ejecutar backup manual y verificar restauración en staging
-- [ ] Revisar logs de auditoría (últimos 30 días)
-- [ ] Verificar límites de plan vs uso real (`/admin/usage`)
-- [ ] Probar envío de email (`/notifications/test`)
-- [ ] Revisar alertas de monitoreo (falsos positivos)
-- [ ] Actualizar dependencias (`npm audit`, `npm update`)
-- [ ] Rotar secretos si toca (JWT_KEY, SMTP, Stripe)
-- [ ] Verificar espacio en disco y memoria
-- [ ] Documentar incidentes y lecciones aprendidas
-
----
-
-## 13. Referencias rápidas
-
-```bash
-# URLs base
-Health:          https://mi-taller.herokuapp.com/api/obd2-garage/health
-Admin Health:    /admin/health
-Auth:            /auth/login, /auth/register
-Vehicles:        /vehicles, /vehicles/:id
-Fuel:            /fuel-entries
-Expenses:        /expenses
-Maintenance:     /maintenance-plans, /maintenance-records
-Diagnostics:     /dtc-events, /anomalies, /recordings
-Attachments:     /attachments
-Reminders:       /reminders
-Notifications:   /notifications
-Billing:         /billing/plans, /billing/subscription, /billing/checkout
-Admin:           /admin/audit, /admin/usage, /admin/retention/purge, /admin/business-data/purge
-
-# Docs
-ARQUITECTURA_SAAS.md - Especificación completa
-README.md - Guía de usuario
-```
-
----
-
-*Documento vivo - Actualizar tras cada incidente o cambio de arquitectura*
+| Síntoma | Causa probable | Acción |
+|---------|----------------|--------|
+| `503 Missing required environment variable(s)` | Falta `PUBLIC_API_SERVER_HOST` o `JWT_KEY` | Configurar y reiniciar |
+| `403 GARAGE_AUTH_REQUIRED` en la PWA | Token caducado o `X-Garage-Token` ausente | Volver a iniciar sesión |
+| `400 GARAGE_ORG_REQUIRED` | Usuario con varias organizaciones y sin `X-Org-Id` | Seleccionar org en la PWA |
+| `500` con `Falta la AppVar GARAGE_DB_URL` | Build sin AppVars | Regenerar el backup en el entorno |
+| `501 STRIPE_UNAVAILABLE` | Stripe no disponible en el sandbox | Usar cambio de plan manual |
+| La PWA no se actualiza | Service worker con caché vieja | `docker compose down -v` o recarga forzada |

@@ -1,0 +1,37 @@
+{
+  "name": "@obd2/garage-core",
+  "version": "0.2.0",
+  "description": "Storage-agnostic business core for OBD2 Garage: tenancy schema, auth, errors, data access and operations. No HTTP, no framework",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./errors": "./src/errors.js",
+    "./auth": "./src/auth.js",
+    "./schema": "./src/schema.js",
+    "./data-utils": "./src/data-utils.js",
+    "./access": "./src/access.js",
+    "./db": "./src/db/index.js",
+    "./db/sqlite": "./src/db/sqlite.js",
+    "./db/postgres": "./src/db/postgres.js",
+    "./store": "./src/store/index.js",
+    "./store/*": "./src/store/*.js",
+    "./operations": "./src/operations/index.js",
+    "./operations/*": "./src/operations/*.js",
+    "./runtime/*": "./src/runtime/*.js",
+    "./app": "./src/app/index.js",
+    "./app/*": "./src/app/*.js"
+  },
+  "license": "ISC",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\" \"test/app/*.test.js\""
+  },
+  "dependencies": {
+    "@obd2/shop-core": "0.1.0"
+  }
+}

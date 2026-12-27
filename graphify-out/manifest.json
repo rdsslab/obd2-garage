@@ -18,16 +18,16 @@
     "semantic_hash": "f4a4b0675ed8e91449f72c4f7d455a3f"
   },
   "apps/pwa/build.mjs": {
-    "mtime": 1795231204.9150622,
-    "seen": 1795963744.0887234,
-    "ast_hash": "6170dfdfc79e5fd3350e9e18c6cbcc2c",
-    "semantic_hash": "6170dfdfc79e5fd3350e9e18c6cbcc2c"
+    "mtime": 1797374413.914961,
+    "seen": 1798126062.0866702,
+    "ast_hash": "59251bd317b02aa246c60fd85e2a871c",
+    "semantic_hash": "59251bd317b02aa246c60fd85e2a871c"
   },
   "apps/pwa/package.json": {
-    "mtime": 1795231204.9150622,
-    "seen": 1795963744.0887265,
-    "ast_hash": "fab91f41c8d13cf4a9357c25888edd52",
-    "semantic_hash": "fab91f41c8d13cf4a9357c25888edd52"
+    "mtime": 1797608434.0727336,
+    "seen": 1798126062.0866718,
+    "ast_hash": "75feacba0a289505fe18e995c199be66",
+    "semantic_hash": "75feacba0a289505fe18e995c199be66"
   },
   "apps/pwa/serve.mjs": {
     "mtime": 1795231204.9190621,
@@ -180,10 +180,10 @@
     "semantic_hash": "30f6b1f21cf73585f6f297a8ed6f3c61"
   },
   "package.json": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.0887873,
-    "ast_hash": "c594531e8dcf37fbd3731c2b1d505551",
-    "semantic_hash": "c594531e8dcf37fbd3731c2b1d505551"
+    "mtime": 1797608434.0687337,
+    "seen": 1798126062.0867357,
+    "ast_hash": "97d1b540d2b8303f0088188526532815",
+    "semantic_hash": "97d1b540d2b8303f0088188526532815"
   },
   "packages/core/package.json": {
     "mtime": 1795231204.9190621,
@@ -312,22 +312,22 @@
     "semantic_hash": "e9b8e82f327fec885c6e664e2013dace"
   },
   "packages/ui/src/alerts-ui.js": {
-    "mtime": 1795606938.4470103,
-    "seen": 1795963744.0888395,
-    "ast_hash": "f7ffbea2c21b4bc6d309dbd75d4ad525",
-    "semantic_hash": "f7ffbea2c21b4bc6d309dbd75d4ad525"
+    "mtime": 1796016279.1331866,
+    "seen": 1796817429.6602886,
+    "ast_hash": "4007c645c9e782563820c252f7d656f1",
+    "semantic_hash": "4007c645c9e782563820c252f7d656f1"
   },
   "packages/ui/src/app.js": {
-    "mtime": 1795606938.4470103,
-    "seen": 1795963744.0888414,
-    "ast_hash": "2081fefff67a7f20d5b8ccda0c9acc36",
-    "semantic_hash": "2081fefff67a7f20d5b8ccda0c9acc36"
+    "mtime": 1797607093.893721,
+    "seen": 1798126062.0867968,
+    "ast_hash": "78649324b0d80c917445d4be6438124d",
+    "semantic_hash": "78649324b0d80c917445d4be6438124d"
   },
   "packages/ui/src/calibration-ui.js": {
-    "mtime": 1795606499.8699224,
-    "seen": 1795963744.0888438,
-    "ast_hash": "933adc75116689ce9304d6177510ad15",
-    "semantic_hash": "933adc75116689ce9304d6177510ad15"
+    "mtime": 1797607624.0556936,
+    "seen": 1798126062.0867975,
+    "ast_hash": "e09839f3c77824b2e6a25dd50429e7e8",
+    "semantic_hash": "e09839f3c77824b2e6a25dd50429e7e8"
   },
   "packages/ui/src/calibration.js": {
     "mtime": 1795231204.923062,
@@ -336,16 +336,16 @@
     "semantic_hash": "d82af40d20383d0155698ee99574dda7"
   },
   "packages/ui/src/charts-ui.js": {
-    "mtime": 1795611198.1811566,
-    "seen": 1795963744.0888486,
-    "ast_hash": "5efee0c6327cba029ae64e61ed776d4d",
-    "semantic_hash": "5efee0c6327cba029ae64e61ed776d4d"
+    "mtime": 1797355391.2568402,
+    "seen": 1798126062.0867994,
+    "ast_hash": "5717491f0fdbdba0fdaaac7d82654375",
+    "semantic_hash": "5717491f0fdbdba0fdaaac7d82654375"
   },
   "packages/ui/src/clients/direct-client.js": {
-    "mtime": 1795231204.923062,
-    "seen": 1795963744.088851,
-    "ast_hash": "a8939817443419175419a8a2cf2797f1",
-    "semantic_hash": "a8939817443419175419a8a2cf2797f1"
+    "mtime": 1797355594.2067654,
+    "seen": 1798126062.0868,
+    "ast_hash": "1870ef44251341a8781feee5c504ec2b",
+    "semantic_hash": "1870ef44251341a8781feee5c504ec2b"
   },
   "packages/ui/src/clients/esp32-client.js": {
     "mtime": 1795231204.923062,
@@ -384,10 +384,10 @@
     "semantic_hash": "651e9667bfcb7330ea4143db6d304a85"
   },
   "packages/ui/src/i18n.js": {
-    "mtime": 1795610866.965319,
-    "seen": 1795963744.0888674,
-    "ast_hash": "7ca2591e1b9f05b4e5a237c1c7939883",
-    "semantic_hash": "7ca2591e1b9f05b4e5a237c1c7939883"
+    "mtime": 1797607305.500132,
+    "seen": 1798126062.0868092,
+    "ast_hash": "746018fda3cb463e9527c03427b0c8cc",
+    "semantic_hash": "746018fda3cb463e9527c03427b0c8cc"
   },
   "packages/ui/src/labels.js": {
     "mtime": 1795605569.8390207,
@@ -438,16 +438,16 @@
     "semantic_hash": "21b5f97581ba24a6ae0e493e1d9862bc"
   },
   "packages/ui/src/trip-store.js": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0888884,
-    "ast_hash": "02126af73434b19de69da71a982384eb",
-    "semantic_hash": "02126af73434b19de69da71a982384eb"
+    "mtime": 1796331706.104659,
+    "seen": 1796817429.6606705,
+    "ast_hash": "1a51a6d92f96a150db947adbc3de0f26",
+    "semantic_hash": "1a51a6d92f96a150db947adbc3de0f26"
   },
   "packages/ui/src/trip-ui.js": {
-    "mtime": 1795606428.7691023,
-    "seen": 1795963744.0888906,
-    "ast_hash": "7894abb1ee344d07e614c5172b93e824",
-    "semantic_hash": "7894abb1ee344d07e614c5172b93e824"
+    "mtime": 1797355391.2568402,
+    "seen": 1798126062.0868306,
+    "ast_hash": "d305ed70248faca4b821305749fccb0c",
+    "semantic_hash": "d305ed70248faca4b821305749fccb0c"
   },
   "packages/ui/test/calibration.test.js": {
     "mtime": 1795231204.9310622,
@@ -521,268 +521,826 @@
     "ast_hash": "d63c4e4fc35dffc9229044ed5f33613a",
     "semantic_hash": "d63c4e4fc35dffc9229044ed5f33613a"
   },
-  ".github/workflows/pages.yml": {
-    "mtime": 1795231204.9150622,
-    "seen": 1795963744.0889242,
-    "ast_hash": "6abeef77be196c37f283e3ffbfa44359",
-    "semantic_hash": "6abeef77be196c37f283e3ffbfa44359"
+  "app.json": {
+    "mtime": 1796558375.7205675,
+    "seen": 1796817429.6590633,
+    "ast_hash": "a93f000919849b94de722547472775b2",
+    "semantic_hash": "a93f000919849b94de722547472775b2"
   },
-  "ESP32_VERIFICATION.txt": {
-    "mtime": 1795236377.2991538,
-    "seen": 1795963744.088927,
-    "ast_hash": "eb9eced457d4d2d5cfe29d9fca49c307",
-    "semantic_hash": "eb9eced457d4d2d5cfe29d9fca49c307"
+  "apps/obd2-garage/handlers/admin.js": {
+    "mtime": 1796585311.3603866,
+    "seen": 1796817429.6591728,
+    "ast_hash": "98d9f01d6e7ca8723a38330ab15dcff5",
+    "semantic_hash": "98d9f01d6e7ca8723a38330ab15dcff5"
   },
-  "README.md": {
-    "mtime": 1795611213.8933282,
-    "seen": 1795963744.0889301,
-    "ast_hash": "679891c6442d9959e76cac3ae25a73d9",
-    "semantic_hash": "679891c6442d9959e76cac3ae25a73d9"
+  "apps/obd2-garage/handlers/attachments.js": {
+    "mtime": 1796584933.5601614,
+    "seen": 1796817429.6591744,
+    "ast_hash": "31c39a593d08d1e36d5730097c848bf3",
+    "semantic_hash": "31c39a593d08d1e36d5730097c848bf3"
   },
-  "docs/ECU_SIM2K-33.md": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.088932,
-    "ast_hash": "c91bbe7706c7b4b1648ade9e46dcf071",
-    "semantic_hash": "c91bbe7706c7b4b1648ade9e46dcf071"
+  "apps/obd2-garage/handlers/auth.js": {
+    "mtime": 1796584261.6807032,
+    "seen": 1796817429.6591754,
+    "ast_hash": "e0a3aaa1bf1533ac7ada29cc896a80fc",
+    "semantic_hash": "e0a3aaa1bf1533ac7ada29cc896a80fc"
   },
-  "docs/ESTADO_Y_PASOS.md": {
-    "mtime": 1795286971.3333597,
-    "seen": 1795963744.0889342,
-    "ast_hash": "7c608dfa0400b6d9c7f6d7fedb81579e",
-    "semantic_hash": "7c608dfa0400b6d9c7f6d7fedb81579e"
+  "apps/obd2-garage/handlers/billing.js": {
+    "mtime": 1796585253.1877344,
+    "seen": 1796817429.659176,
+    "ast_hash": "38d53727f9dbe44c5a8ed52cb53e958f",
+    "semantic_hash": "38d53727f9dbe44c5a8ed52cb53e958f"
   },
-  "docs/PROYECTOS_FUTUROS.md": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.088936,
-    "ast_hash": "cae2d933c34c25198c52f1038ec21754",
-    "semantic_hash": "cae2d933c34c25198c52f1038ec21754"
+  "apps/obd2-garage/handlers/book.js": {
+    "mtime": 1796584654.4010673,
+    "seen": 1796817429.659177,
+    "ast_hash": "5366fb4447ee4844eeaac2dc0b3e5b48",
+    "semantic_hash": "5366fb4447ee4844eeaac2dc0b3e5b48"
   },
-  "dtc_report_2026-04-28T18-44-32-825Z.html": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.0889385,
-    "ast_hash": "64125f5e16bfcd68521277e904dc956a",
-    "semantic_hash": "64125f5e16bfcd68521277e904dc956a"
+  "apps/obd2-garage/handlers/diagnostics.js": {
+    "mtime": 1796584881.9155893,
+    "seen": 1796817429.6591778,
+    "ast_hash": "2c7a158eb5e411baf5d8a943a7b6743f",
+    "semantic_hash": "2c7a158eb5e411baf5d8a943a7b6743f"
   },
-  "dtc_report_2026-04-28T18-53-13-577Z.html": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.0889406,
-    "ast_hash": "035c7efb9e620a5fdf21da98e3ccea00",
-    "semantic_hash": "035c7efb9e620a5fdf21da98e3ccea00"
+  "apps/obd2-garage/handlers/index.js": {
+    "mtime": 1796584141.7113674,
+    "seen": 1796817429.6591787,
+    "ast_hash": "fb65500806cc44bec6a0ae0576220b8a",
+    "semantic_hash": "fb65500806cc44bec6a0ae0576220b8a"
   },
-  "dtc_report_2026-04-28T18-53-26-527Z.html": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.088943,
-    "ast_hash": "8e940771229351224cb55928ae72edd4",
-    "semantic_hash": "8e940771229351224cb55928ae72edd4"
+  "apps/obd2-garage/handlers/links.js": {
+    "mtime": 1796584982.5727038,
+    "seen": 1796817429.6591797,
+    "ast_hash": "dc8a77652bd7ebc25c2f001b641ea4b6",
+    "semantic_hash": "dc8a77652bd7ebc25c2f001b641ea4b6"
   },
-  "dtc_report_2026-04-28T18-56-48-476Z.html": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.0889454,
-    "ast_hash": "4ad1989424b936a4901a82afb7d8965a",
-    "semantic_hash": "4ad1989424b936a4901a82afb7d8965a"
+  "apps/obd2-garage/handlers/notifications.js": {
+    "mtime": 1796585157.4706607,
+    "seen": 1796817429.6591806,
+    "ast_hash": "5a2cc761b9fc801c9ab5218ab309ae72",
+    "semantic_hash": "5a2cc761b9fc801c9ab5218ab309ae72"
   },
-  "firmware/esp32-elm327/README.md": {
-    "mtime": 1795286961.4092522,
-    "seen": 1795963744.0889478,
-    "ast_hash": "bb000df055beff70a16082169e92c958",
-    "semantic_hash": "bb000df055beff70a16082169e92c958"
+  "apps/obd2-garage/handlers/org.js": {
+    "mtime": 1796584343.721616,
+    "seen": 1796817429.6591814,
+    "ast_hash": "679f29d69522a05fc59013da5eaaedd9",
+    "semantic_hash": "679f29d69522a05fc59013da5eaaedd9"
   },
-  "firmware/esp32-elm327/web/index.html": {
-    "mtime": 1795285784.2845197,
-    "seen": 1795963744.0889502,
-    "ast_hash": "d0112d1e49b8eaeda92754d447529b10",
-    "semantic_hash": "d0112d1e49b8eaeda92754d447529b10"
+  "apps/obd2-garage/handlers/reminders.js": {
+    "mtime": 1796585104.138062,
+    "seen": 1796817429.6591823,
+    "ast_hash": "70e018c3126d4fae61cdf643d8ec6a6e",
+    "semantic_hash": "70e018c3126d4fae61cdf643d8ec6a6e"
   },
-  "firmware/esp32-elm327/web/login.html": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.0889525,
-    "ast_hash": "e66ad29ce3a1d136e8a2704034cb5bad",
-    "semantic_hash": "e66ad29ce3a1d136e8a2704034cb5bad"
+  "apps/obd2-garage/handlers/static.js": {
+    "mtime": 1796585333.0206292,
+    "seen": 1796817429.6591833,
+    "ast_hash": "d9d680493f1e795131e17c4a9332211a",
+    "semantic_hash": "d9d680493f1e795131e17c4a9332211a"
   },
-  "packages/ui/index.html": {
-    "mtime": 1795610855.3051834,
-    "seen": 1795963744.088955,
-    "ast_hash": "656398abcabd424d89257f110d619c37",
-    "semantic_hash": "656398abcabd424d89257f110d619c37"
+  "apps/obd2-garage/handlers/sync.js": {
+    "mtime": 1796585058.905554,
+    "seen": 1796817429.6591842,
+    "ast_hash": "d7c36568ed341dd43280bc4209bf4e4a",
+    "semantic_hash": "d7c36568ed341dd43280bc4209bf4e4a"
   },
-  "apps/pwa/public/icons/icon-any-192.png": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.088958,
-    "ast_hash": "76e58aeee05ce5df1324be603211c09f",
-    "semantic_hash": "76e58aeee05ce5df1324be603211c09f"
+  "apps/obd2-garage/handlers/utils.js": {
+    "mtime": 1796584192.4519324,
+    "seen": 1796817429.659185,
+    "ast_hash": "1fe2127465fc0eb551757df9f6f034b8",
+    "semantic_hash": "1fe2127465fc0eb551757df9f6f034b8"
   },
-  "apps/pwa/public/icons/icon-any-512.png": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.088961,
-    "ast_hash": "f4ee988234de81b6c8be67602bed518d",
-    "semantic_hash": "f4ee988234de81b6c8be67602bed518d"
+  "apps/obd2-garage/handlers/vehicle.js": {
+    "mtime": 1796585462.4620786,
+    "seen": 1796817429.6591856,
+    "ast_hash": "8cb1e25becdfc3726718451bcacf5efa",
+    "semantic_hash": "8cb1e25becdfc3726718451bcacf5efa"
   },
-  "apps/pwa/public/icons/icon-maskable-192.png": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.088963,
-    "ast_hash": "c635f961ddfea0361f3d843099dd3340",
-    "semantic_hash": "c635f961ddfea0361f3d843099dd3340"
+  "apps/obd2-garage/index.js": {
+    "mtime": 1796583911.9609127,
+    "seen": 1796817429.6591866,
+    "ast_hash": "cf9e53191242d551872135bb5d16b36b",
+    "semantic_hash": "cf9e53191242d551872135bb5d16b36b"
   },
-  "apps/pwa/public/icons/icon-maskable-512.png": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.0889652,
-    "ast_hash": "3e536920232858b0add1fb8d11764d2a",
-    "semantic_hash": "3e536920232858b0add1fb8d11764d2a"
+  "apps/obd2-garage/jobs/index.js": {
+    "mtime": 1796585957.8796096,
+    "seen": 1796817429.6591878,
+    "ast_hash": "0d9db394cee1a2ca7232db57563ec36a",
+    "semantic_hash": "0d9db394cee1a2ca7232db57563ec36a"
   },
-  "apps/pwa/public/icons/icon.svg": {
-    "mtime": 1795231204.9190621,
-    "seen": 1795963744.088967,
-    "ast_hash": "c9acaafe120e84140a54f95a67639ae3",
-    "semantic_hash": "c9acaafe120e84140a54f95a67639ae3"
+  "apps/obd2-garage/models/index.js": {
+    "mtime": 1796584123.6631663,
+    "seen": 1796817429.6591885,
+    "ast_hash": "0f27c92c8d54a9abb92ead3b9ef15311",
+    "semantic_hash": "0f27c92c8d54a9abb92ead3b9ef15311"
   },
-  "packages/ui/src/icon.svg": {
-    "mtime": 1795231204.923062,
-    "seen": 1795963744.088969,
-    "ast_hash": "c9acaafe120e84140a54f95a67639ae3",
-    "semantic_hash": "c9acaafe120e84140a54f95a67639ae3"
+  "apps/obd2-garage/package.json": {
+    "mtime": 1796606099.0872347,
+    "seen": 1796817429.6591892,
+    "ast_hash": "fe10ebbf18478823fb3a7816475b9671",
+    "semantic_hash": "fe10ebbf18478823fb3a7816475b9671"
   },
-  "packages/ui/src/sounds/en/coldRev.wav": {
-    "mtime": 1795231204.923062,
-    "seen": 1795963744.088971,
-    "ast_hash": "900f457613b60a26228374d6a3bbf979",
-    "semantic_hash": "900f457613b60a26228374d6a3bbf979"
+  "apps/obd2-garage/src/build.mjs": {
+    "mtime": 1796656688.0571842,
+    "seen": 1796817429.6591902,
+    "ast_hash": "9c57e1bf5c20bce9d681063f2d0720a9",
+    "semantic_hash": "9c57e1bf5c20bce9d681063f2d0720a9"
   },
-  "packages/ui/src/sounds/en/fastHeat.wav": {
-    "mtime": 1795231204.923062,
-    "seen": 1795963744.0889728,
-    "ast_hash": "9b673f0c88bb36ddcae98fca09a8d2b6",
-    "semantic_hash": "9b673f0c88bb36ddcae98fca09a8d2b6"
+  "apps/obd2-garage/src/operations.mjs": {
+    "mtime": 1796656950.5640965,
+    "seen": 1796817429.6591914,
+    "ast_hash": "ca21b31030adc9d2cf9c7cf7c7d9b8ff",
+    "semantic_hash": "ca21b31030adc9d2cf9c7cf7c7d9b8ff"
   },
-  "packages/ui/src/sounds/en/ignitionOn.wav": {
-    "mtime": 1795231204.923062,
-    "seen": 1795963744.088975,
-    "ast_hash": "daf129b55ac810c1c5dd4b6e1dfe2487",
-    "semantic_hash": "daf129b55ac810c1c5dd4b6e1dfe2487"
+  "apps/obd2-garage/static/app.js": {
+    "mtime": 1796585481.7702944,
+    "seen": 1796817429.6591923,
+    "ast_hash": "59a04db340798f415cb33ce666c7da15",
+    "semantic_hash": "59a04db340798f415cb33ce666c7da15"
   },
-  "packages/ui/src/sounds/en/linkLost.wav": {
-    "mtime": 1795231204.923062,
-    "seen": 1795963744.0889766,
-    "ast_hash": "d8a07158908dc74765fce50c204c8f9d",
-    "semantic_hash": "d8a07158908dc74765fce50c204c8f9d"
+  "apps/obd2-garage/static/sw.js": {
+    "mtime": 1796585481.7742946,
+    "seen": 1796817429.6591933,
+    "ast_hash": "6db189ebdc2d9faff5e1023cd4fe26cc",
+    "semantic_hash": "6db189ebdc2d9faff5e1023cd4fe26cc"
   },
-  "packages/ui/src/sounds/en/lowBattery.wav": {
-    "mtime": 1795231204.923062,
-    "seen": 1795963744.0889788,
-    "ast_hash": "7bc6708a77f4197a49ef2538738059ca",
-    "semantic_hash": "7bc6708a77f4197a49ef2538738059ca"
+  "apps/obd2-garage/tests/build.test.js": {
+    "mtime": 1796606325.6378765,
+    "seen": 1796817429.6591947,
+    "ast_hash": "2d079338d7ad82f30c9f93f724ba5625",
+    "semantic_hash": "2d079338d7ad82f30c9f93f724ba5625"
   },
-  "packages/ui/src/sounds/en/newDtc.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889807,
-    "ast_hash": "9432e0bd7a4f404756daaa0864569432",
-    "semantic_hash": "9432e0bd7a4f404756daaa0864569432"
+  "apps/shop-server/package.json": {
+    "mtime": 1796334038.134501,
+    "seen": 1796817429.6593585,
+    "ast_hash": "08dfd3de0d9da22f4fbb39e799af49e5",
+    "semantic_hash": "08dfd3de0d9da22f4fbb39e799af49e5"
   },
-  "packages/ui/src/sounds/en/noCharge.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889828,
-    "ast_hash": "6e991c866af5515d62110da083814b1c",
-    "semantic_hash": "6e991c866af5515d62110da083814b1c"
+  "apps/shop-server/public/app.js": {
+    "mtime": 1796557077.4502366,
+    "seen": 1796817429.65936,
+    "ast_hash": "59a04db340798f415cb33ce666c7da15",
+    "semantic_hash": "59a04db340798f415cb33ce666c7da15"
   },
-  "packages/ui/src/sounds/en/noWarmup.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889845,
-    "ast_hash": "6e7f7b128de5b180f1b788bc2a63e8db",
-    "semantic_hash": "6e7f7b128de5b180f1b788bc2a63e8db"
+  "apps/shop-server/public/sw.js": {
+    "mtime": 1796546739.246785,
+    "seen": 1796817429.6593614,
+    "ast_hash": "6db189ebdc2d9faff5e1023cd4fe26cc",
+    "semantic_hash": "6db189ebdc2d9faff5e1023cd4fe26cc"
   },
-  "packages/ui/src/sounds/en/overRev.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889866,
-    "ast_hash": "ffe0c3a107d304441be3c9506696e36b",
-    "semantic_hash": "ffe0c3a107d304441be3c9506696e36b"
+  "apps/shop-server/src/app.js": {
+    "mtime": 1796604183.1403139,
+    "seen": 1796817429.659362,
+    "ast_hash": "164db969fb1366f0db677129518d6b22",
+    "semantic_hash": "164db969fb1366f0db677129518d6b22"
   },
-  "packages/ui/src/sounds/en/overVoltage.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889888,
-    "ast_hash": "743ba60358531fa6b4e04f92f1be02fe",
-    "semantic_hash": "743ba60358531fa6b4e04f92f1be02fe"
+  "apps/shop-server/src/config.js": {
+    "mtime": 1796604183.160314,
+    "seen": 1796817429.659363,
+    "ast_hash": "3aad57d9fcd722a7659c74485cdf2f8a",
+    "semantic_hash": "3aad57d9fcd722a7659c74485cdf2f8a"
   },
-  "packages/ui/src/sounds/en/overheat.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889907,
-    "ast_hash": "3f823853378df3824830097033ffeae8",
-    "semantic_hash": "3f823853378df3824830097033ffeae8"
+  "apps/shop-server/src/data-attachments.js": {
+    "mtime": 1796604183.1643143,
+    "seen": 1796817429.6593645,
+    "ast_hash": "c81372236391df0ac138ac6737e5aa6a",
+    "semantic_hash": "c81372236391df0ac138ac6737e5aa6a"
   },
-  "packages/ui/src/sounds/en/test.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889926,
-    "ast_hash": "9d3fada6e7025ef3e8521552f85e4eaa",
-    "semantic_hash": "9d3fada6e7025ef3e8521552f85e4eaa"
+  "apps/shop-server/src/data-book.js": {
+    "mtime": 1796604183.1723144,
+    "seen": 1796817429.6593652,
+    "ast_hash": "2e6d5c0818b592d74f12ac299fce57fc",
+    "semantic_hash": "2e6d5c0818b592d74f12ac299fce57fc"
   },
-  "packages/ui/src/sounds/es/coldRev.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889945,
-    "ast_hash": "e490052650f7053f3bd4898923af0d6f",
-    "semantic_hash": "e490052650f7053f3bd4898923af0d6f"
+  "apps/shop-server/src/data-catalogs.js": {
+    "mtime": 1796604183.1803145,
+    "seen": 1796817429.659366,
+    "ast_hash": "4917b9b9bde684cea4f923553e5e2d9c",
+    "semantic_hash": "4917b9b9bde684cea4f923553e5e2d9c"
   },
-  "packages/ui/src/sounds/es/fastHeat.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889966,
-    "ast_hash": "c023b554def58ad67cc8a3b218ec6cbe",
-    "semantic_hash": "c023b554def58ad67cc8a3b218ec6cbe"
+  "apps/shop-server/src/data-diagnostics.js": {
+    "mtime": 1796604183.1803145,
+    "seen": 1796817429.6593668,
+    "ast_hash": "8bf3c6ce07c8f09747d0359a7883ae92",
+    "semantic_hash": "8bf3c6ce07c8f09747d0359a7883ae92"
   },
-  "packages/ui/src/sounds/es/ignitionOn.wav": {
-    "mtime": 1795231204.9270623,
-    "seen": 1795963744.0889986,
-    "ast_hash": "ecdea6a935866678eabd736c994d6f00",
-    "semantic_hash": "ecdea6a935866678eabd736c994d6f00"
+  "apps/shop-server/src/data-links.js": {
+    "mtime": 1796604183.1843145,
+    "seen": 1796817429.6593676,
+    "ast_hash": "3c1f58a56701cfaf2e1c71d3661a0df6",
+    "semantic_hash": "3c1f58a56701cfaf2e1c71d3661a0df6"
   },
-  "packages/ui/src/sounds/es/linkLost.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890007,
-    "ast_hash": "c6524875d616bae16708d2153c7f5123",
-    "semantic_hash": "c6524875d616bae16708d2153c7f5123"
+  "apps/shop-server/src/data-notifications.js": {
+    "mtime": 1796604183.1963146,
+    "seen": 1796817429.6593688,
+    "ast_hash": "fd3d2eb4b53f49f5556b7113d8d98086",
+    "semantic_hash": "fd3d2eb4b53f49f5556b7113d8d98086"
   },
-  "packages/ui/src/sounds/es/lowBattery.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890026,
-    "ast_hash": "b654e95427ff7b92ee1309fee34ec437",
-    "semantic_hash": "b654e95427ff7b92ee1309fee34ec437"
+  "apps/shop-server/src/data-plans.js": {
+    "mtime": 1796604183.1963146,
+    "seen": 1796817429.6593695,
+    "ast_hash": "d9463be9c60f99cd6ee597af094d36af",
+    "semantic_hash": "d9463be9c60f99cd6ee597af094d36af"
   },
-  "packages/ui/src/sounds/es/newDtc.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890045,
-    "ast_hash": "fba966e0cc6253d382031410d586c6ca",
-    "semantic_hash": "fba966e0cc6253d382031410d586c6ca"
+  "apps/shop-server/src/data-reminders.js": {
+    "mtime": 1796604183.1963146,
+    "seen": 1796817429.6593702,
+    "ast_hash": "939c868018b928f5436c1e4a0df64d95",
+    "semantic_hash": "939c868018b928f5436c1e4a0df64d95"
   },
-  "packages/ui/src/sounds/es/noCharge.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890067,
-    "ast_hash": "c648c63854da20f34ebcfd1156c5d1b9",
-    "semantic_hash": "c648c63854da20f34ebcfd1156c5d1b9"
+  "apps/shop-server/src/data-sync.js": {
+    "mtime": 1796604183.1963146,
+    "seen": 1796817429.6593714,
+    "ast_hash": "e14f5abe1a50fb56e832c45815188177",
+    "semantic_hash": "e14f5abe1a50fb56e832c45815188177"
   },
-  "packages/ui/src/sounds/es/noWarmup.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890086,
-    "ast_hash": "c2268e3473af310affe301ea688a87c8",
-    "semantic_hash": "c2268e3473af310affe301ea688a87c8"
+  "apps/shop-server/src/data.js": {
+    "mtime": 1796604183.1843145,
+    "seen": 1796817429.659372,
+    "ast_hash": "edc19d6d94155bce4fd036f3579df114",
+    "semantic_hash": "edc19d6d94155bce4fd036f3579df114"
   },
-  "packages/ui/src/sounds/es/overRev.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890107,
-    "ast_hash": "f8af4be521e1c2ad503621d7e39df8f6",
-    "semantic_hash": "f8af4be521e1c2ad503621d7e39df8f6"
+  "apps/shop-server/src/db.js": {
+    "mtime": 1796604183.220315,
+    "seen": 1796817429.6593788,
+    "ast_hash": "f611bea5f8bdd4c18d16a72af129665a",
+    "semantic_hash": "f611bea5f8bdd4c18d16a72af129665a"
   },
-  "packages/ui/src/sounds/es/overVoltage.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890126,
-    "ast_hash": "b501c153adc41f030a5af915d0312435",
-    "semantic_hash": "b501c153adc41f030a5af915d0312435"
+  "apps/shop-server/src/index.js": {
+    "mtime": 1796604183.220315,
+    "seen": 1796817429.6593795,
+    "ast_hash": "7fc508794b964d7d4a7c7864f419ac7e",
+    "semantic_hash": "7fc508794b964d7d4a7c7864f419ac7e"
   },
-  "packages/ui/src/sounds/es/overheat.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890148,
-    "ast_hash": "118f0c12403486b99c597f5b582cce0e",
-    "semantic_hash": "118f0c12403486b99c597f5b582cce0e"
+  "apps/shop-server/src/jobs.js": {
+    "mtime": 1796604183.220315,
+    "seen": 1796817429.6593802,
+    "ast_hash": "0d67e0a516abfe8ba3cbba7ed308c338",
+    "semantic_hash": "0d67e0a516abfe8ba3cbba7ed308c338"
   },
-  "packages/ui/src/sounds/es/test.wav": {
-    "mtime": 1795231204.9310622,
-    "seen": 1795963744.0890167,
-    "ast_hash": "3d29e4db896b2013a2b60d6e5751628d",
-    "semantic_hash": "3d29e4db896b2013a2b60d6e5751628d"
+  "apps/shop-server/src/release.js": {
+    "mtime": 1796604183.220315,
+    "seen": 1796817429.6593812,
+    "ast_hash": "2c94d98951aa613c70e722a0c9e60de9",
+    "semantic_hash": "2c94d98951aa613c70e722a0c9e60de9"
+  },
+  "apps/shop-server/src/routes-attachments.js": {
+    "mtime": 1796604183.220315,
+    "seen": 1796817429.659382,
+    "ast_hash": "c919ea95c99df198056311a75eb0f17a",
+    "semantic_hash": "c919ea95c99df198056311a75eb0f17a"
+  },
+  "apps/shop-server/src/routes-billing.js": {
+    "mtime": 1796604183.232315,
+    "seen": 1796817429.6593828,
+    "ast_hash": "14a81ff691fab292bfe7ce47f4f29975",
+    "semantic_hash": "14a81ff691fab292bfe7ce47f4f29975"
+  },
+  "apps/shop-server/src/routes-book.js": {
+    "mtime": 1796604183.232315,
+    "seen": 1796817429.6593835,
+    "ast_hash": "64c32fee99b33aabacbb2f250ade5726",
+    "semantic_hash": "64c32fee99b33aabacbb2f250ade5726"
+  },
+  "apps/shop-server/src/routes-diagnostics.js": {
+    "mtime": 1796604183.2363153,
+    "seen": 1796817429.6593847,
+    "ast_hash": "5f751c1154ba5762c01a96757f26a800",
+    "semantic_hash": "5f751c1154ba5762c01a96757f26a800"
+  },
+  "apps/shop-server/src/routes-links.js": {
+    "mtime": 1796604183.2523153,
+    "seen": 1796817429.6593857,
+    "ast_hash": "afba5946a96b2e43d78747580aae3f18",
+    "semantic_hash": "afba5946a96b2e43d78747580aae3f18"
+  },
+  "apps/shop-server/src/routes-notifications.js": {
+    "mtime": 1796604183.2523153,
+    "seen": 1796817429.6593864,
+    "ast_hash": "956f510003ec00e1ad6de914cebc4c73",
+    "semantic_hash": "956f510003ec00e1ad6de914cebc4c73"
+  },
+  "apps/shop-server/src/routes-reminders.js": {
+    "mtime": 1796604183.2563155,
+    "seen": 1796817429.659387,
+    "ast_hash": "275b128eb67475bbfce887bae02d8eef",
+    "semantic_hash": "275b128eb67475bbfce887bae02d8eef"
+  },
+  "apps/shop-server/src/routes-sync.js": {
+    "mtime": 1796604183.2563155,
+    "seen": 1796817429.6593878,
+    "ast_hash": "97121a18bc33b1bfb43396a91ba9777b",
+    "semantic_hash": "97121a18bc33b1bfb43396a91ba9777b"
+  },
+  "apps/shop-server/src/static.js": {
+    "mtime": 1796604183.2563155,
+    "seen": 1796817429.6593888,
+    "ast_hash": "0dcef66d471caab02bcc6f9fa855c4f2",
+    "semantic_hash": "0dcef66d471caab02bcc6f9fa855c4f2"
+  },
+  "apps/shop-server/src/worker.js": {
+    "mtime": 1796604183.2643156,
+    "seen": 1796817429.6593895,
+    "ast_hash": "8b96a637f45d6b943884f3a3d9000948",
+    "semantic_hash": "8b96a637f45d6b943884f3a3d9000948"
+  },
+  "apps/shop-server/test/api.test.js": {
+    "mtime": 1796604382.1228251,
+    "seen": 1796817429.6593902,
+    "ast_hash": "d5282065bd181456bc34d0fdb4c7aef2",
+    "semantic_hash": "d5282065bd181456bc34d0fdb4c7aef2"
+  },
+  "apps/shop-server/test/attachments.test.js": {
+    "mtime": 1796604373.1867125,
+    "seen": 1796817429.6593912,
+    "ast_hash": "4c47327c65980af4463cc8530833063d",
+    "semantic_hash": "4c47327c65980af4463cc8530833063d"
+  },
+  "apps/shop-server/test/book.test.js": {
+    "mtime": 1796604373.1907125,
+    "seen": 1796817429.659392,
+    "ast_hash": "b0c89c235df73c079ef551ce7e077d0c",
+    "semantic_hash": "b0c89c235df73c079ef551ce7e077d0c"
+  },
+  "apps/shop-server/test/diagnostics.test.js": {
+    "mtime": 1796604373.1907125,
+    "seen": 1796817429.6593928,
+    "ast_hash": "98c7abce00800fcfe202a37778e552fa",
+    "semantic_hash": "98c7abce00800fcfe202a37778e552fa"
+  },
+  "apps/shop-server/test/helpers.js": {
+    "mtime": 1796604373.1907125,
+    "seen": 1796817429.6593935,
+    "ast_hash": "73817102509bb03de5a1b54849d02f8b",
+    "semantic_hash": "73817102509bb03de5a1b54849d02f8b"
+  },
+  "apps/shop-server/test/links.test.js": {
+    "mtime": 1796604373.1907125,
+    "seen": 1796817429.6593943,
+    "ast_hash": "cc6b28e2904d6489f78524c70741926b",
+    "semantic_hash": "cc6b28e2904d6489f78524c70741926b"
+  },
+  "apps/shop-server/test/retention.test.js": {
+    "mtime": 1796604373.1907125,
+    "seen": 1796817429.659395,
+    "ast_hash": "7af34fd3284030db429da1f6ea739667",
+    "semantic_hash": "7af34fd3284030db429da1f6ea739667"
+  },
+  "apps/shop-server/test/static.test.js": {
+    "mtime": 1796604373.1907125,
+    "seen": 1796817429.659396,
+    "ast_hash": "973aa1928b0fcd5e4ec4ebaa807e791c",
+    "semantic_hash": "973aa1928b0fcd5e4ec4ebaa807e791c"
+  },
+  "apps/shop-server/test/sync.test.js": {
+    "mtime": 1796604373.1907125,
+    "seen": 1796817429.6593966,
+    "ast_hash": "fcd4b1a923aee72efdfdf443a57b09dd",
+    "semantic_hash": "fcd4b1a923aee72efdfdf443a57b09dd"
+  },
+  "packages/garage-core/package.json": {
+    "mtime": 1796606099.099235,
+    "seen": 1796817429.6601944,
+    "ast_hash": "959e8f7de40f0bf56558c4ca6fa4598d",
+    "semantic_hash": "959e8f7de40f0bf56558c4ca6fa4598d"
+  },
+  "packages/garage-core/src/access.js": {
+    "mtime": 1796556857.2918086,
+    "seen": 1796817429.6601954,
+    "ast_hash": "ff3a774fba5a1827efbda59ab9de8ca1",
+    "semantic_hash": "ff3a774fba5a1827efbda59ab9de8ca1"
+  },
+  "packages/garage-core/src/auth.js": {
+    "mtime": 1796656786.7582798,
+    "seen": 1796817429.6601963,
+    "ast_hash": "68fb60768b091706717f99c293f4c7dc",
+    "semantic_hash": "68fb60768b091706717f99c293f4c7dc"
+  },
+  "packages/garage-core/src/data-utils.js": {
+    "mtime": 1796335889.9469585,
+    "seen": 1796817429.660197,
+    "ast_hash": "ab8b96e04da24c63af5db2438729ff25",
+    "semantic_hash": "ab8b96e04da24c63af5db2438729ff25"
+  },
+  "packages/garage-core/src/db/index.js": {
+    "mtime": 1796604243.505077,
+    "seen": 1796817429.660198,
+    "ast_hash": "42213e9b111c5c84564c070db0a465c6",
+    "semantic_hash": "42213e9b111c5c84564c070db0a465c6"
+  },
+  "packages/garage-core/src/db/postgres.js": {
+    "mtime": 1796605479.2599967,
+    "seen": 1796817429.6601987,
+    "ast_hash": "073a15e77d4b5e3afbe415478986e334",
+    "semantic_hash": "073a15e77d4b5e3afbe415478986e334"
+  },
+  "packages/garage-core/src/db/sqlite.js": {
+    "mtime": 1796604266.8293715,
+    "seen": 1796817429.6601994,
+    "ast_hash": "55c2cc0c4841c6ef452691bb8829c710",
+    "semantic_hash": "55c2cc0c4841c6ef452691bb8829c710"
+  },
+  "packages/garage-core/src/errors.js": {
+    "mtime": 1796334038.134501,
+    "seen": 1796817429.6602,
+    "ast_hash": "06abff4bf18511544e410b3b2dd9390a",
+    "semantic_hash": "06abff4bf18511544e410b3b2dd9390a"
+  },
+  "packages/garage-core/src/index.js": {
+    "mtime": 1796607597.27267,
+    "seen": 1796817429.660201,
+    "ast_hash": "d087f7d04f6ad04958e722248f9b84c9",
+    "semantic_hash": "d087f7d04f6ad04958e722248f9b84c9"
+  },
+  "packages/garage-core/src/operations/garage.js": {
+    "mtime": 1796657310.8200865,
+    "seen": 1796817429.6602018,
+    "ast_hash": "110aaa4acb3e8035aaa9530086316c67",
+    "semantic_hash": "110aaa4acb3e8035aaa9530086316c67"
+  },
+  "packages/garage-core/src/operations/index.js": {
+    "mtime": 1796656877.2392836,
+    "seen": 1796817429.6602025,
+    "ast_hash": "fefed03008a1f134e540ad2ee49a9a7e",
+    "semantic_hash": "fefed03008a1f134e540ad2ee49a9a7e"
+  },
+  "packages/garage-core/src/runtime/audit.js": {
+    "mtime": 1796605663.686152,
+    "seen": 1796817429.6602032,
+    "ast_hash": "e0943cf6afacc293b86b2095a563ace5",
+    "semantic_hash": "e0943cf6afacc293b86b2095a563ace5"
+  },
+  "packages/garage-core/src/runtime/auth.js": {
+    "mtime": 1796607381.0661583,
+    "seen": 1796817429.6602042,
+    "ast_hash": "ab568781610ee265ec7b09864534762d",
+    "semantic_hash": "ab568781610ee265ec7b09864534762d"
+  },
+  "packages/garage-core/src/runtime/config.js": {
+    "mtime": 1796605641.685895,
+    "seen": 1796817429.660205,
+    "ast_hash": "46d37f1f3abdf39aaa44b5fde1c51f39",
+    "semantic_hash": "46d37f1f3abdf39aaa44b5fde1c51f39"
+  },
+  "packages/garage-core/src/runtime/database.js": {
+    "mtime": 1796607590.2445884,
+    "seen": 1796817429.6602056,
+    "ast_hash": "b37bf63a60a2f6c840fb68b7af8a40c0",
+    "semantic_hash": "b37bf63a60a2f6c840fb68b7af8a40c0"
+  },
+  "packages/garage-core/src/schema.js": {
+    "mtime": 1796604330.5061748,
+    "seen": 1796817429.6602063,
+    "ast_hash": "bf618c259005334e4ce88481618173f9",
+    "semantic_hash": "bf618c259005334e4ce88481618173f9"
+  },
+  "packages/garage-core/src/store/core.js": {
+    "mtime": 1796605570.6690652,
+    "seen": 1796817429.6602073,
+    "ast_hash": "e7790718e8dffb7e64e6ea84804f0d98",
+    "semantic_hash": "e7790718e8dffb7e64e6ea84804f0d98"
+  },
+  "packages/garage-core/src/store/index.js": {
+    "mtime": 1796605689.626455,
+    "seen": 1796817429.6602085,
+    "ast_hash": "1f25a632d8b11f1a54917af4c52ae8e4",
+    "semantic_hash": "1f25a632d8b11f1a54917af4c52ae8e4"
+  },
+  "packages/garage-core/src/store/sync.js": {
+    "mtime": 1796605579.809172,
+    "seen": 1796817429.6602092,
+    "ast_hash": "4c4024b50f40e080a724332a6ab4e98c",
+    "semantic_hash": "4c4024b50f40e080a724332a6ab4e98c"
+  },
+  "packages/garage-core/test/db-adapter.test.js": {
+    "mtime": 1796604338.6622775,
+    "seen": 1796817429.66021,
+    "ast_hash": "ac45a84ffe7f2e8f3e54f33ed0cb1206",
+    "semantic_hash": "ac45a84ffe7f2e8f3e54f33ed0cb1206"
+  },
+  "packages/garage-core/test/operations.test.js": {
+    "mtime": 1796613517.5291357,
+    "seen": 1796817429.6602106,
+    "ast_hash": "c8d452053064b9e1b9a1a33be9987f22",
+    "semantic_hash": "c8d452053064b9e1b9a1a33be9987f22"
+  },
+  "packages/garage-core/test/store-async.test.js": {
+    "mtime": 1796605733.6749697,
+    "seen": 1796817429.6602116,
+    "ast_hash": "92daaf039391bba42e18899296dd7133",
+    "semantic_hash": "92daaf039391bba42e18899296dd7133"
+  },
+  "packages/shop-core/package.json": {
+    "mtime": 1796606099.0872347,
+    "seen": 1796817429.6602545,
+    "ast_hash": "1460bb9f660b0d5875d979da990b4e3f",
+    "semantic_hash": "1460bb9f660b0d5875d979da990b4e3f"
+  },
+  "packages/shop-core/src/ids.js": {
+    "mtime": 1796333928.737291,
+    "seen": 1796817429.6602552,
+    "ast_hash": "e72a3857a86f4008cc697482c1796c5d",
+    "semantic_hash": "e72a3857a86f4008cc697482c1796c5d"
+  },
+  "packages/shop-core/src/index.js": {
+    "mtime": 1796501975.6806679,
+    "seen": 1796817429.660256,
+    "ast_hash": "325c618f9f76d7270c368a4b4c257394",
+    "semantic_hash": "325c618f9f76d7270c368a4b4c257394"
+  },
+  "packages/shop-core/src/pairing.js": {
+    "mtime": 1796501929.3601553,
+    "seen": 1796817429.660257,
+    "ast_hash": "31a3ef8bde251cfa68afaac62e362092",
+    "semantic_hash": "31a3ef8bde251cfa68afaac62e362092"
+  },
+  "packages/shop-core/src/qr.js": {
+    "mtime": 1796501707.865702,
+    "seen": 1796817429.6602578,
+    "ast_hash": "1f6922b8fc945aadbb21bedb9176b072",
+    "semantic_hash": "1f6922b8fc945aadbb21bedb9176b072"
+  },
+  "packages/shop-core/src/readcache.js": {
+    "mtime": 1796486652.8691041,
+    "seen": 1796817429.6602585,
+    "ast_hash": "9f461bffdd43583436abb1386bad47af",
+    "semantic_hash": "9f461bffdd43583436abb1386bad47af"
+  },
+  "packages/shop-core/src/roles.js": {
+    "mtime": 1796656627.240509,
+    "seen": 1796817429.6602592,
+    "ast_hash": "49120f0f3e9197e5ed3fcd164203293c",
+    "semantic_hash": "49120f0f3e9197e5ed3fcd164203293c"
+  },
+  "packages/shop-core/src/schemas.js": {
+    "mtime": 1796548005.2894256,
+    "seen": 1796817429.6602602,
+    "ast_hash": "5666b75159b502bca12febedb44c7179",
+    "semantic_hash": "5666b75159b502bca12febedb44c7179"
+  },
+  "packages/shop-core/src/sync.js": {
+    "mtime": 1796485268.0379825,
+    "seen": 1796817429.660261,
+    "ast_hash": "232475596f72700a021e807ec54dbc15",
+    "semantic_hash": "232475596f72700a021e807ec54dbc15"
+  },
+  "packages/shop-core/src/validate.js": {
+    "mtime": 1796334982.0248992,
+    "seen": 1796817429.6602616,
+    "ast_hash": "1ec62ec80c8f910e7b829eb88413075a",
+    "semantic_hash": "1ec62ec80c8f910e7b829eb88413075a"
+  },
+  "packages/shop-core/test/ids.test.js": {
+    "mtime": 1796333464.356158,
+    "seen": 1796817429.6602626,
+    "ast_hash": "0cbe6c1ef9ec09437ce2cb15064eec79",
+    "semantic_hash": "0cbe6c1ef9ec09437ce2cb15064eec79"
+  },
+  "packages/shop-core/test/pairing.test.js": {
+    "mtime": 1796502278.7800188,
+    "seen": 1796817429.6602635,
+    "ast_hash": "46a1419780a02c4570d5f41c0c205482",
+    "semantic_hash": "46a1419780a02c4570d5f41c0c205482"
+  },
+  "packages/shop-core/test/qr.test.js": {
+    "mtime": 1796501798.0907018,
+    "seen": 1796817429.6602645,
+    "ast_hash": "de6adedbae135de318d99a9278c21e40",
+    "semantic_hash": "de6adedbae135de318d99a9278c21e40"
+  },
+  "packages/shop-core/test/readcache.test.js": {
+    "mtime": 1796486083.1188552,
+    "seen": 1796817429.6602652,
+    "ast_hash": "007e2f4eb6dba3af5d7677301d956e01",
+    "semantic_hash": "007e2f4eb6dba3af5d7677301d956e01"
+  },
+  "packages/shop-core/test/roles.test.js": {
+    "mtime": 1796333928.737291,
+    "seen": 1796817429.660266,
+    "ast_hash": "f697174af2a76d0d8c6fd6ba759eec6b",
+    "semantic_hash": "f697174af2a76d0d8c6fd6ba759eec6b"
+  },
+  "packages/shop-core/test/sync.test.js": {
+    "mtime": 1796488846.0253088,
+    "seen": 1796817429.660267,
+    "ast_hash": "431cfe0acaa4c1b174aa5c61a2c79430",
+    "semantic_hash": "431cfe0acaa4c1b174aa5c61a2c79430"
+  },
+  "packages/shop-core/test/validate.test.js": {
+    "mtime": 1796333952.689556,
+    "seen": 1796817429.6602678,
+    "ast_hash": "16ad66ce74b7b4a630d1f6393a569b7a",
+    "semantic_hash": "16ad66ce74b7b4a630d1f6393a569b7a"
+  },
+  "packages/ui/src/anomaly.js": {
+    "mtime": 1796331843.0101902,
+    "seen": 1796817429.6602895,
+    "ast_hash": "d00eb309a6ef1117127407d8233864aa",
+    "semantic_hash": "d00eb309a6ef1117127407d8233864aa"
+  },
+  "packages/ui/src/fuel-model.js": {
+    "mtime": 1797354788.8066175,
+    "seen": 1798126062.0868058,
+    "ast_hash": "17127002882796102a48d84789f6b35a",
+    "semantic_hash": "17127002882796102a48d84789f6b35a"
+  },
+  "packages/ui/src/fuel-store.js": {
+    "mtime": 1797351193.2393162,
+    "seen": 1798126062.0868065,
+    "ast_hash": "41252a4a867d3d6dea8be96cc6720ef9",
+    "semantic_hash": "41252a4a867d3d6dea8be96cc6720ef9"
+  },
+  "packages/ui/src/fuel-ui.js": {
+    "mtime": 1797607529.534641,
+    "seen": 1798126062.0868073,
+    "ast_hash": "ec847c5039a092ba700c60452fe2e51f",
+    "semantic_hash": "ec847c5039a092ba700c60452fe2e51f"
+  },
+  "packages/ui/src/outbox.js": {
+    "mtime": 1796331585.579311,
+    "seen": 1796817429.66058,
+    "ast_hash": "c7d345488fff7bbf289c8aedea854c9a",
+    "semantic_hash": "c7d345488fff7bbf289c8aedea854c9a"
+  },
+  "packages/ui/src/profile-export.js": {
+    "mtime": 1797363428.3706696,
+    "seen": 1798126062.0868185,
+    "ast_hash": "1859f516606bd8f95413c950034b28a4",
+    "semantic_hash": "1859f516606bd8f95413c950034b28a4"
+  },
+  "packages/ui/src/profile-import.js": {
+    "mtime": 1796331487.19421,
+    "seen": 1796817429.6605818,
+    "ast_hash": "d0dc4868fa5e101452095adcb1bfffb2",
+    "semantic_hash": "d0dc4868fa5e101452095adcb1bfffb2"
+  },
+  "packages/ui/src/recording-policy.js": {
+    "mtime": 1796331545.4228616,
+    "seen": 1796817429.6605825,
+    "ast_hash": "1f260e16db66e4e1a62408ae473acde8",
+    "semantic_hash": "1f260e16db66e4e1a62408ae473acde8"
+  },
+  "packages/ui/src/retention.js": {
+    "mtime": 1796331679.8123648,
+    "seen": 1796817429.6605835,
+    "ast_hash": "dfee784b1ba4cb2e5b27460e8f0e5780",
+    "semantic_hash": "dfee784b1ba4cb2e5b27460e8f0e5780"
+  },
+  "packages/ui/src/sampling.js": {
+    "mtime": 1796331541.1188133,
+    "seen": 1796817429.6605842,
+    "ast_hash": "efd9615bf537b53638364722a1bfe711",
+    "semantic_hash": "efd9615bf537b53638364722a1bfe711"
+  },
+  "packages/ui/src/shop-link.js": {
+    "mtime": 1796546060.303121,
+    "seen": 1796817429.660625,
+    "ast_hash": "25d937fea69b8b11caa98f2e66137adf",
+    "semantic_hash": "25d937fea69b8b11caa98f2e66137adf"
+  },
+  "packages/ui/src/shop-sync.js": {
+    "mtime": 1796546071.9832537,
+    "seen": 1796817429.660626,
+    "ast_hash": "31f0a58ed40e3392574d8071ba0b9cf5",
+    "semantic_hash": "31f0a58ed40e3392574d8071ba0b9cf5"
+  },
+  "packages/ui/src/units.js": {
+    "mtime": 1797363161.8360767,
+    "seen": 1798126062.0868313,
+    "ast_hash": "5cbf91931c633b9cde9fa7f09521c6c9",
+    "semantic_hash": "5cbf91931c633b9cde9fa7f09521c6c9"
+  },
+  "packages/ui/test/anomaly.test.js": {
+    "mtime": 1796331622.9037282,
+    "seen": 1796817429.6606734,
+    "ast_hash": "9a6c4db5c7f03d57e6ef91d34eb9718e",
+    "semantic_hash": "9a6c4db5c7f03d57e6ef91d34eb9718e"
+  },
+  "packages/ui/test/fuel-model.test.js": {
+    "mtime": 1797355634.5631492,
+    "seen": 1798126062.0868425,
+    "ast_hash": "aec234845665d2a6c8f49820f0833031",
+    "semantic_hash": "aec234845665d2a6c8f49820f0833031"
+  },
+  "packages/ui/test/fuel-store.test.js": {
+    "mtime": 1797351573.6474843,
+    "seen": 1798126062.0868435,
+    "ast_hash": "ffa85ed43a2ae497f543c7437ed61c5b",
+    "semantic_hash": "ffa85ed43a2ae497f543c7437ed61c5b"
+  },
+  "packages/ui/test/outbox.test.js": {
+    "mtime": 1796331629.8518062,
+    "seen": 1796817429.6608355,
+    "ast_hash": "6f206b809fa2752a1e44a362997a90fa",
+    "semantic_hash": "6f206b809fa2752a1e44a362997a90fa"
+  },
+  "packages/ui/test/profile-export.test.js": {
+    "mtime": 1796329266.765709,
+    "seen": 1796817429.6608365,
+    "ast_hash": "ce0c1df1e3cc03a6fd3eaacdd402ffbe",
+    "semantic_hash": "ce0c1df1e3cc03a6fd3eaacdd402ffbe"
+  },
+  "packages/ui/test/profile-import.test.js": {
+    "mtime": 1796331598.8514593,
+    "seen": 1796817429.6608374,
+    "ast_hash": "45f878a7cba817973ac3407451d4d61b",
+    "semantic_hash": "45f878a7cba817973ac3407451d4d61b"
+  },
+  "packages/ui/test/recording-policy.test.js": {
+    "mtime": 1796331622.9037282,
+    "seen": 1796817429.6608381,
+    "ast_hash": "44cd02d1851ff20972ad913f1c3f4066",
+    "semantic_hash": "44cd02d1851ff20972ad913f1c3f4066"
+  },
+  "packages/ui/test/retention.test.js": {
+    "mtime": 1796331679.8123648,
+    "seen": 1796817429.6608388,
+    "ast_hash": "644bb57fac8dcf05938eda0b1b669865",
+    "semantic_hash": "644bb57fac8dcf05938eda0b1b669865"
+  },
+  "packages/ui/test/sampling.test.js": {
+    "mtime": 1796331610.0435843,
+    "seen": 1796817429.6608398,
+    "ast_hash": "db05e9d356362400512b63226cf49441",
+    "semantic_hash": "db05e9d356362400512b63226cf49441"
+  },
+  "packages/ui/test/shop-sync.test.js": {
+    "mtime": 1796546088.723444,
+    "seen": 1796817429.6608603,
+    "ast_hash": "62374fa0847f535a5cc915631a8ca10a",
+    "semantic_hash": "62374fa0847f535a5cc915631a8ca10a"
+  },
+  "packages/ui/test/units.test.js": {
+    "mtime": 1797363657.6489103,
+    "seen": 1798126062.0868561,
+    "ast_hash": "558a7fb9dae35b3f3061fc13835b4d73",
+    "semantic_hash": "558a7fb9dae35b3f3061fc13835b4d73"
+  },
+  "scripts/backup.sh": {
+    "mtime": 1796582129.880247,
+    "seen": 1796817429.6609008,
+    "ast_hash": "96ff162eab48df8ff3d3863b82994dee",
+    "semantic_hash": "96ff162eab48df8ff3d3863b82994dee"
+  },
+  "scripts/monitor.sh": {
+    "mtime": 1796582207.0609484,
+    "seen": 1796817429.6609015,
+    "ast_hash": "e6c6db194ec9fe761cd147edc2fa57fa",
+    "semantic_hash": "e6c6db194ec9fe761cd147edc2fa57fa"
+  },
+  "tests/load/api-load.test.js": {
+    "mtime": 1796582055.835576,
+    "seen": 1796817429.6609025,
+    "ast_hash": "c2e89f392d7942198388b227c783cc0e",
+    "semantic_hash": "c2e89f392d7942198388b227c783cc0e"
+  },
+  "tests/load/k6-load.js": {
+    "mtime": 1796582096.695946,
+    "seen": 1796817429.6609035,
+    "ast_hash": "51f8b36979111264b68a7c625d4df44f",
+    "semantic_hash": "51f8b36979111264b68a7c625d4df44f"
+  },
+  "packages/ui/src/log-store.js": {
+    "mtime": 1797606105.5264745,
+    "seen": 1798126062.0868115,
+    "ast_hash": "a045c83b9b81c2ef8de2d9698e59665d",
+    "semantic_hash": "a045c83b9b81c2ef8de2d9698e59665d"
+  },
+  "packages/ui/src/main-demo.js": {
+    "mtime": 1797375054.85881,
+    "seen": 1798126062.0868127,
+    "ast_hash": "f132db8564a43b9025e9802f4df4112e",
+    "semantic_hash": "f132db8564a43b9025e9802f4df4112e"
+  },
+  "packages/ui/src/pagination.js": {
+    "mtime": 1797602203.9153874,
+    "seen": 1798126062.0868175,
+    "ast_hash": "296066ea692e992e945cf44cba0420e8",
+    "semantic_hash": "296066ea692e992e945cf44cba0420e8"
+  },
+  "packages/ui/src/time-format.js": {
+    "mtime": 1797354561.0561473,
+    "seen": 1798126062.0868287,
+    "ast_hash": "e5c804a46ea4a7f3e60449589825d056",
+    "semantic_hash": "e5c804a46ea4a7f3e60449589825d056"
+  },
+  "packages/ui/test/log-store.test.js": {
+    "mtime": 1797606186.339393,
+    "seen": 1798126062.0868459,
+    "ast_hash": "b5a92dbe98406d17d359ef2257271c0a",
+    "semantic_hash": "b5a92dbe98406d17d359ef2257271c0a"
+  },
+  "packages/ui/test/pagination.test.js": {
+    "mtime": 1797604812.9839184,
+    "seen": 1798126062.086848,
+    "ast_hash": "c7d49a5c3ff7d2f3e77239da4fadc702",
+    "semantic_hash": "c7d49a5c3ff7d2f3e77239da4fadc702"
+  },
+  "packages/ui/test/time-format.test.js": {
+    "mtime": 1797354561.0561473,
+    "seen": 1798126062.0868554,
+    "ast_hash": "3cbf51d239ec6afcd4bbbed05599c1d4",
+    "semantic_hash": "3cbf51d239ec6afcd4bbbed05599c1d4"
   }
 }

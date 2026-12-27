@@ -1,9 +1,22 @@
 # Arquitectura del producto OBD2 Garage
 
-Estado: **Fase 3 completada (tag `v0.3.0-fase3`); Fase 4 completada (4.1 diagnóstico, 4.2 subida PWA personal, 4.3 adjuntos, 4.4 reportes costos, 4.5 notificaciones, 4.6 purga negocio, 4.7 multiubicación, esquema v7); Fase 5 completada (planes, facturación, despliegue, pruebas carga, documentación, esquema v9); Port a OpenFusionAPI completado (`apps/obd2-garage`)**.
+Estado: **Fase 5 completada y stack integrado en OpenFusionAPI (2026-12-26)**.
+El backend del taller son **endpoints nativos de OpenFusionAPI** (app
+`obd2-garage`, 96 operaciones + gateway MCP con 38 tools de lectura), servidos
+junto a la **PWA de taller en Svelte** (`apps/garage-admin` → `/garage-admin/`)
+y la consola de administración (`/openfusionapi/`). El primer corte
+autoalojado (`apps/shop-server`) fue **eliminado** del repositorio; su lógica
+vive en el dominio portado de `packages/garage-core/src/app/`.
+
+`apps/shop-server` y el scaffold antiguo de `apps/obd2-garage`
+(`index.js`, `handlers/`, `models/`, `jobs/`, `config/`, `static/`) ya no
+existen: no busques esas rutas.
+
 Este documento es la fuente de verdad para el esquema de datos, el contrato de
-sincronización, la retención y el catálogo de endpoints del servidor. Cualquier
-cambio de alcance se anota aquí antes de implementarlo.
+sincronización, la retención y el catálogo de endpoints. Cualquier cambio de
+alcance se anota aquí antes de implementarlo. El estado de despliegue está en
+[docs/OPERATIONS.md](OPERATIONS.md) y el plan de integración en
+[docs/PLAN_INTEGRACION_OPENFUSIONAPI.md](PLAN_INTEGRACION_OPENFUSIONAPI.md).
 
 ---
 
@@ -14,7 +27,7 @@ OBD2 Garage tiene tres piezas:
 | Pieza | Dónde vive | Datos | Cuenta |
 |---|---|---|---|
 | **PWA personal** | GitHub Pages (`/obd2-garage/`) | Solo en el teléfono (IndexedDB + localStorage) | No |
-| **PWA taller** | Servidor del taller (self-hosted) u otro dominio propio. **Nunca en GitHub Pages** | Servidor central del taller | Sí |
+| **PWA taller** | Runtime integrado OpenFusionAPI (`/garage-admin/`, Svelte) | PostgreSQL del taller (o SQLite en dev) | Sí |
 | **CLI** | Máquina del técnico | Local / exportaciones | No |
 | **ESP32** | Experimental, congelado | — | — |
 
@@ -23,9 +36,11 @@ usuario la empareje voluntariamente con un taller. La PWA de taller es el
 producto SaaS: multitenante, con talleres individuales y cadenas con varias
 ubicaciones que comparten historial.
 
-El backend es **OpenFusionAPI** (GUI Svelte + API) o **libOpenFusionAPI** (sin
-GUI), con una aplicación `obd2-garage` y tablas de negocio propias. La base de
-datos del SaaS es **PostgreSQL**; SQLite queda para desarrollo y autoalojamiento.
+El backend corre como **aplicación `obd2-garage` dentro de OpenFusionAPI**
+(`libOpenFusionAPI` + overlay estático): 96 endpoints nativos + MCP, con GUI de
+administración en `/openfusionapi/`. La base de datos del taller es
+**PostgreSQL** (`GARAGE_DB_URL`), separada de la base de plataforma
+(`DATABASE_URL`); SQLite queda para pruebas locales del dominio.
 
 ---
 
@@ -181,7 +196,7 @@ audit_event (
 `user_id` referencia `ofapi_user.iduser`. La autenticación la sigue haciendo
 OpenFusionAPI; `membership` añade el rol de negocio.
 
-En el primer corte autoalojado (`apps/shop-server`) no hay OpenFusionAPI, así
+Autenticación (runtime integrado OpenFusionAPI + Garage):
 que existe una tabla `app_user (id, email, password_hash, name)` con scrypt y
 JWT HS256 propios. Al portar a OpenFusionAPI la tabla se conserva como caché
 de perfiles y el login pasa a delegar; los `id` de usuario son UUID v7 y no
@@ -363,7 +378,7 @@ attachment (
 - Alternativa futura: S3/R2. La columna `data` se sustituiría por `storage_key`
   sin cambiar el resto del esquema.
 
-Implementación v1 (esquema v6, `apps/shop-server`):
+Implementación (esquema v9, dominio de `packages/garage-core/src/app`):
 
 - `attachment.data` es un BLOB nativo de SQLite. El cuerpo HTTP es JSON, así
   que la subida viaja en base64 (también se acepta una data URL); por eso
@@ -691,7 +706,7 @@ Reglas del cliente (implementadas en `createReadCache` + PWA de taller):
 
 El código se guarda como hash; nunca en claro.
 
-Implementación (fase 3.6):
+Implementación:
 
 - Código de 8 caracteres sin ambigüedads (sin `0/O`, `1/I/L`, alfabeto de 31),
   generado en el servidor con `crypto` y guardado como **HMAC-SHA256** con
@@ -713,8 +728,7 @@ Implementación (fase 3.6):
   (`<meta name="app-version">` inyectada por el build; la PWA de taller la
   toma de `/health`). También se muestra en la tarjeta de vinculación.
 - La subida real de DTC/anomalías/grabaciones llega con las tablas de
-  diagnóstico (fase 4): el token de vínculo y `permissions_json` ya son el
-  control de acceso de esas rutas.
+  diagnóstico : el token de vínculo y `permissions_json` son el control de acceso de esas rutas.
 
 ---
 
@@ -724,7 +738,7 @@ Base: `https://<host>/api/obd2-garage/<recurso>/<acción>/<entorno>`.
 Entornos: `dev`, `qa`, `prd`. Acceso por defecto: **Bearer (2)**. Todas las
 respuestas son JSON; los errores usan `{ error, code, trace_id }`.
 
-Implementación actual (`apps/shop-server`, primer corte de Fase 3):
+Implementación actual (dominio `packages/garage-core/src/app`, expuesto por OpenFusionAPI):
 
 - Las tablas se exponen en estilo REST (`GET/POST /vehicles`,
   `PATCH/DELETE /vehicles/:id`, …); las listas aceptan `limit`, `offset`,
@@ -856,7 +870,7 @@ Implementación (fase 4.1, esquema v5):
   vehículos. `PATCH /anomalies/:id` reconoce/cierra; `DELETE /recordings/:id`
   exige `purge` (owner/admin). Todo queda en auditoría.
 
-Implementación de la PWA personal (fase 4.2):
+Implementación de la PWA personal:
 
 - `packages/ui/src/shop-sync.js` mantiene una cola local (`Outbox`,
   `obd.shopoutbox.v1`) de lecturas de DTC, anomalías y grabaciones terminadas.
@@ -885,7 +899,7 @@ Implementación de la PWA personal (fase 4.2):
 | GET | `/attachments/:id` | miembro | Descargar con `mime` correcto. |
 | DELETE | `/attachments/:id` | autor/admin | Borrar (auditado). |
 
-Implementación (fase 4.3):
+Implementación:
 
 - `GET /attachments` lista metadatos (nunca el BLOB) filtrado por organización,
   vehículo, entidad, `entityId` y `kind`; el vínculo se limita a su vehículo y
@@ -899,7 +913,7 @@ Implementación (fase 4.3):
   Con token de vínculo exige el permiso `attachments` y fuerza el vehículo del
   token. `DELETE` es solo para autor/owner/admin y queda auditado; el vínculo
   no puede borrar.
-- Pruebas: 4 nuevas en `apps/shop-server/test/attachments.test.js` (subida y
+- Pruebas: adjuntos en `packages/garage-core/test/app/attachments.test.js` (subida y
   descarga binaria, permiso del vínculo, aislamiento entre talleres y
   validación de MIME/base64/sha/entidad/tamaño).
 
@@ -976,7 +990,7 @@ Implementación (fase 4.3):
 6. **Sin `fs` en el sandbox.** Las fotos van a la base de datos (BLOB) o a
    almacenamiento externo por `fetch`. v1: base de datos.
 7. **Límite de cuerpo.** `MAX_FILE_SIZE_UPLOAD=100` MB por defecto; se baja a
-   25 MB. El límite real de fotos es 5 MB. En `apps/shop-server`,
+   25 MB. El límite real de fotos es 5 MB. En el dominio del taller,
    `MAX_BODY_BYTES` es 8 MB por defecto para que quepa una foto de 5 MB en
    base64; las grabaciones cortan bloques de 4 MB.
 8. **Timeout de VM.** 60 s por endpoint. La subida de bloques debe ser pequeña
@@ -1032,62 +1046,24 @@ Implementación (fase 4.3):
 
 ## 11. Despliegue
 
-### 11.1 Heroku + PostgreSQL
-
-```text
-web: node index.js
-```
-
-Variables mínimas:
-
-```text
-DATABASE_URL=postgres://...
-USE_HEROKU_POSTGRESQL=true
-JWT_KEY=<secreto aleatorio largo>
-NODE_ENV=production
-TZ=UTC
-MAX_FILE_SIZE_UPLOAD=25
-APP_BASE_URL=https://app.obd2garage.com
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=<cuenta>
-SMTP_PASS=<contraseña de aplicación>
-MAIL_FROM=OBD2 Garage <no-reply@obd2garage.com>
-```
-
-- Add-on de PostgreSQL con backups diarios.
-- `DATABASE_URL` con SSL (`USE_HEROKU_POSTGRESQL`).
-- Un dyno web y uno worker si las tareas programadas lo requieren; mientras
-  tanto, `IntervalTask` dentro del proceso web.
-- Migraciones al arrancar o por `/admin/schema/apply` con API key.
-- Health check en `/api/obd2-garage/admin/health/prd`.
-
-### 11.2 Alternativas
-
-- VPS con Docker Compose (OpenFusionAPI + PostgreSQL) para autoalojamiento.
-- Neon/Supabase/RDS como PostgreSQL gestionado.
-- SQLite solo para desarrollo local y demo.
-
-### 11.3 Correo
-
-- Gmail: `smtp.gmail.com:587`, STARTTLS, contraseña de aplicación.
-- Límite ~500/día (2.000 Workspace). La cola controla el ritmo.
-- Para crecer: Resend, Postmark, SES o Mailgun; solo cambian las variables.
-- SPF/DKIM del dominio para evitar spam.
-
-### 11.4 Front-end
-
-- PWA personal: `https://rdsslab.github.io/obd2-garage/`.
-- PWA taller: **servida por el propio servidor del taller** (`apps/shop-server`
-  entrega el shell estático en su dominio) o instalación propia. Decisión:
-  **no se publica en GitHub Pages** — es una app de negocio con configuración
-  del servidor; nada de talleres vive en el dominio público de la PWA personal.
-- Builds separadas (`main-direct` y `main-shop`) desde el mismo código.
-- El servidor se configura en la PWA de taller (URL base + entorno).
-- Service Worker cachea el shell; los datos viven en IndexedDB.
-
----
+- **Runtime**: imagen Docker multi-stage (`Dockerfile`) que clona OpenFusionAPI
+  (última versión), copia el backup de la app (`apps/obd2-garage/dist/garage.app.json`),
+  la PWA compilada (`www/garage-admin/`) y la landing (`docker/www/index.html`).
+  `docker/entrypoint.sh` restaura la app e invoca `db/init` + `seed/demo` de forma
+  idempotente.
+- **Local**: `docker compose up --build` levanta `postgres-platform`,
+  `postgres-garage` y `app` (`docker-compose.yml`, `.env.example`).
+- **Heroku**: `heroku.yml` (container stack) + `app.json` con addons
+  `heroku-postgresql` (`DATABASE_URL`, plataforma) y `heroku-postgresql`
+  (`GARAGE_DATABASE` → `GARAGE_DB_URL`, taller). Release: `scripts/heroku-release.sh`.
+- **Bases separadas**: plataforma OpenFusionAPI y datos del taller nunca comparten DB.
+- **Variables clave**: `GARAGE_DB_URL`, `GARAGE_JWT_KEY`, `GARAGE_JOB_TOKEN`,
+  `GARAGE_SEED_DEMO`, `GARAGE_ALLOW_REGISTRATION`, `GARAGE_APP_BASE_URL`,
+  `GARAGE_PERSONAL_PWA_URL`, `GARAGE_SMTP_*`, `PUBLIC_API_SERVER_HOST`.
+- **Rutas**: `/` landing, `/garage-admin/` PWA taller, `/openfusionapi/` admin,
+  `/api/obd2-garage/<recurso>/prd` API (96 endpoints) y `POST .../mcp/server/prd` MCP.
+- **TLS**: lo termina la plataforma de despliegue/proxy; las cookies son HttpOnly.
+- **Backups**: antes de migraciones y de purgas manuales; purga auditada y con confirmación.
 
 ## 12. Capacidad y rendimiento
 
@@ -1109,190 +1085,20 @@ nuevos por taller al mes (120/mes, 1.440 el primer año).
 
 ---
 
-## 13. Fases de implementación
+## 13. Pruebas y verificación (vigente)
 
-### Fase 0 — Renombre y diseño (completada)
+- Aislamiento entre organizaciones (tests cruzados).
+- Idempotencia de `sync/push` por `op_id` y conflictos por `rev`.
+- Validación de `X-Org-Id` contra membresía real.
+- Purga solo `admin/owner`, confirmada y auditada.
+- Vínculo: hash, TTL/uso único, revocación, token de vínculo sin acceso a rutas de org.
+- E2e manual verificado (2026-12-26, Docker real): health/login/CRUD vehículo/métricas/timeline/sync pull+push(validación)/MCP `tools/list`.
+- Pendiente: automatizar e2e con Playwright (UI completa).
 
-- [x] Renombrar el repositorio a `obd2-garage`.
-- [x] Actualizar URLs en README y documentación.
-- [x] Escribir este documento.
-- [ ] Validar planes/precios y proveedor de pago (no bloquea el esquema).
+## 14. Pendientes reales
 
-### Fase 1 — PWA personal: catálogos y libro de gastos (completada)
-
-- [x] Catálogos editables de combustible y mantenimiento.
-- [x] Unidades universales y moneda.
-- [x] Libro de combustible/gastos con desglose mano de obra/repuestos.
-- [x] Planes de mantenimiento por km y meses, con recordatorios in-app.
-- [x] Migración de datos actuales con respaldo previo.
-- [x] Exportación JSON y reporte HTML.
-- [x] Importación JSON (vehículo y respaldo completo, idempotente).
-- [x] Respaldo completo del dispositivo en un solo JSON.
-
-### Fase 2 — Retención y diagnóstico personal (completada)
-
-- [x] Muestreo 1 s + agregados de 1 min.
-- [x] Grabaciones por bloques de 5–10 min / 2.000 muestras, con continuación automática.
-- [x] Buffer de anomalía de 60 min y disparadores v1.
-- [x] Retención 15 días + prórrogas de 15 días con aviso a 3 días y al día anterior.
-- [x] DTC/anomalías y agregados 12 meses.
-- [x] Cola local (`outbox`) y preparación para emparejamiento.
-
-### Fase 3 — Servidor y PWA de taller
-
-- [x] Primer corte del servidor: `apps/shop-server` con esquema v1
-  (organización, ubicaciones, membresías, clientes, vehículos, auditoría),
-  migraciones versionadas y SQLite vía `node:sqlite` (sin dependencias npm).
-- [x] Auth: scrypt + JWT HS256, login con límite de intentos, registro de
-  talleres (desactivable) y organización activa por `X-Org-Id` validada.
-- [x] Roles y aislamiento: matriz de capacidades en `@obd2/shop-core`, filtro
-  `org_id` en un único módulo de datos y pruebas de fuga cruzada.
-- [x] Vehículos, clientes, ubicaciones y miembros con auditoría
-  `before`/`after` en cada mutación (mismo actor, misma transacción).
-- [x] Esquema v2: catálogos (globales precargados + override por taller),
-  combustible, gastos, planes y registros de mantenimiento, con regla de
-  costos aplicada en el servidor (`canMutateCost`: autor o admin/owner),
-  recálculo de planes al registrar servicios, línea de tiempo y métricas.
-- [x] Portar el módulo de datos a la app `obd2-garage` de OpenFusionAPI.
-- [x] Sincronización (esquema v3): `change_log` con `seq` por organización y
-  `sync_operation` para idempotencia. `POST /sync/push` (lotes ≤ 500 ops),
-  `GET /sync/pull` (orden por seq, tombstones incluidos) y `GET /sync/status`.
-  Conflictos: `rev` exigido en vehicle/customer/plan; costos append-only
-  (si el mismo id difiere, gana el servidor y se informa). Las mutaciones
-  REST también alimentan `change_log`, así que REST y sync comparten el
-  historial de replicación. `/sync/snapshot` queda pendiente.
-- [x] Shell de la PWA de taller **servido por el propio `apps/shop-server`**
-  (decisión: nunca en GitHub Pages): login, selector de organización,
-  vehículos, ficha con línea de tiempo/métricas/combustible/gastos/
-  mantenimiento, ajustes con ubicaciones y miembros. Instalable (manifest +
-  service worker que cachea solo el shell).
-- [x] Motor local-first en `@obd2/shop-core` (`createSyncEngine`): cola con
-  `op_id` idempotente, lotes por tamaño (5 MB) y contador, reintentos con
-  retroceso 2 s…15 min + jitter y cursor persistente.
-- [x] PWA de taller offline (primer corte): altas y borrados de vehículos,
-  costos y planes se encolan sin red con indicador «Sin conexión / N
-  pendientes / Sincronizado» y se envían solos al volver la conexión
-  (probado en Chromium real). Las lecturas todavía requieren red.
-- [x] Caché de lectura en IndexedDB (`createReadCache` en shop-core +
-  `idbCacheAdapter`): el pull se aplica en orden a stores por entidad y la
-  consulta sin red funciona — arranque offline con sesión guardada, lista de
-  vehículos con búsqueda, ficha con línea de tiempo y métricas recalculadas
-  en el cliente, catálogos. Probado en Chromium real (recarga con red emulada
-  caída a nivel de navegador). `/sync/snapshot` sigue pendiente como
-  optimización (la repetición del pull lo sustituye).
-- [x] Emparejamiento por código/QR (esquema v4, `vehicle_link`): código de 8
-  caracteres sin ambigüedades, HMAC con pepper, TTL 10 min, un solo uso,
-  límites de intentos (por código y por IP). QR generado en el navegador con
-  `qrMatrix`/`qrSvg` en shop-core (sin dependencias, byte mode, EC L, v1–5).
-  Aceptación SIN cuenta con JWT de vínculo (`typ: 'link'`) acotado a un
-  vehículo; consentimiento granular (`permissions_json`), cambio de permisos
-  y revocación (por el propio cliente o admin/owner). Tarjeta «Taller» en la
-  PWA personal con arranque desde el QR (`?vinculo=…&servidor=…`). La subida
-  real de datos llega con las tablas de diagnóstico (fase 4).
-- [x] Versión de app en el panel de conexión: la PWA personal la inyecta el
-  build (`<meta name="app-version">`, paquete) y la PWA de taller la toma de
-  `/health` (versión del paquete del servidor); se muestra en el panel de
-  conexión («Sesión» y tarjeta «Taller») y en la tarjeta de vinculación.
-- [x] Purga de retención (docs §6.1 y §8.5): `POST /admin/retention/purge`
-  (`purge`, owner/admin), manual por fechas (`days ≥ 180` o `before` ISO),
-  confirmación con `dryRun: true`, por lotes (`PURGE_BATCH_SIZE`, 1000) y
-  auditada (`admin.purge`). Compactación replay-segura de `change_log`
-  (conserva la última fila de cada entidad viva; los grupos terminados en
-  tombstone vencido se purgan completos), `sync_operation` vencidas y
-  `audit_event` con suelo de 24 meses. Los datos de negocio NUNCA se purgan
-  aquí: el borrado físico del historial es la purga de Fase 5.
-
-### Fase 4 — Taller completo
-
-- [x] 4.1 Diagnóstico en el servidor (esquema v5): `dtc_event`, `anomaly`,
-  `recording` y `recording_chunk`; endpoints §8.6 con historial completo de
-  códigos, anomalías con reconocer/cerrar, grabaciones con bloques
-  idempotentes (hash del servidor) y permiso granular del vínculo
-  (`dtc`/`recordings`). La ficha del vehículo en la PWA de taller muestra el
-  historial, las anomalías y las grabaciones.
-- [x] 4.2 Subida desde la PWA personal: cada lectura de DTC y cada anomalía
-  se guarda localmente (12 meses, docs §6.1) y se encola si hay vínculo y
-  permiso. Las grabaciones de viaje se suben por bloques idempotentes leyendo
-  IndexedDB. Cola `Outbox` en localStorage (`obd.shopoutbox.v1`) con reintento
-  al recuperar red; estado y botón «Sincronizar ahora» en la tarjeta «Taller».
-  La pestaña Códigos muestra el historial local de lecturas (fecha, códigos,
-  MIL, borrados), no solo la última.
-- [x] 4.3 Fotos y facturas en la base (esquema v6): tabla `attachment` con
-  BLOB, endpoints §8.7 (subida base64, lista de metadatos, descarga binaria y
-  borrado auditado), permiso granular `attachments` para el vínculo y galería
-  en la ficha del vehículo. La PWA de taller reduce las imágenes antes de
-  subirlas y permite adjuntar factura/foto al registrar combustible, gastos y
-  servicios. `MAX_BODY_BYTES` sube a 8 MB para que quepa una foto de 5 MB en
-  base64.
-- [x] Reportes de próximos mantenimientos y costos.
-- [x] Correo automático y cola de notificaciones.
-- [x] Purga por fechas de datos de negocio (la de metadatos de sincronización y
-  auditoría ya está en Fase 3).
-- [x] Multiubicación para cadenas.
-
-### Fase 5 — SaaS y operación
-
-- [x] Planes, límites y uso.
-- [x] Facturación (Stripe/local) y webhooks.
-- [x] Despliegue Heroku/PostgreSQL, backups y monitoreo.
-- [x] Pruebas de carga y de aislamiento.
-- [x] Documentación de operación.
-
-### Fase 6 — Opcional
-
-- App Android (Capacitor) para captura en segundo plano.
-- ESP32 experimental.
-- Integraciones (WhatsApp, exportaciones contables).
-
-### Ajustes de UI anotados (PWA personal)
-
-Pendientes levantados al cerrar la Fase 3; **resueltos en commit `a16d915` (Fase 4)**.
-
-1. **[x] Catálogos dentro de «Perfil»**: movidos a **Ajustes**; en Perfil queda solo atajo «Cambiar vehículo».
-2. **[x] Número de parte en mantenimiento**: campo opcional `part_number` añadido al registro (PWA personal + taller), persistido y exportado en JSON/HTML/CSV.
-3. **[x] Botón «Editar vehículo» en panel Combustible**: eliminado (la edición está en Perfil/Ajustes).
-4. **[x] Historial de códigos en pestaña Códigos**: resuelto en 4.2; queda revisión visual pendiente.
-5. **[x] Dos botones «Grabar»**: UX clarificada — botón Tiempo real muestra «Detener» + enlace a pestaña Grabar cuando hay grabación; pestaña Grabar usa «Iniciar/Detener grabación».
-
----
-
-## 14. Pruebas obligatorias
-
-1. **Aislamiento**: un usuario de la organización A no puede leer ni escribir
-   datos de B, ni con `org_id` manipulado en el cuerpo.
-2. **Roles**: matrices de permitido/denegado para owner, admin, técnico,
-   recepción y customer.
-3. **Costos**: solo autor/admin editan o borran; cada cambio genera auditoría.
-4. **Purga**: solo admin, rango correcto, auditoría y datos fuera del rango
-   intactos.
-5. **Sincronización**: idempotencia con `op_id` repetido; conflictos por
-   `rev`; tombstones; cursor sin saltos; snapshot completo.
-6. **Offline**: crear datos sin red, recargar, recuperar red y verificar orden
-   y ausencia de duplicados.
-7. **Retención**: reloj simulado para 15 días, prórroga, aviso y purga.
-8. **Unidades**: conversiones km/mi, L/gal, consumo y dinero sin pérdidas.
-9. **Fotos**: mime inválido, tamaño excedido, hash duplicado y descarga.
-10. **Correo**: cola, reintentos, límite diario y plantilla.
-11. **Migración**: datos antiguos → nuevo esquema, con respaldo y sin pérdida.
-12. **Carga**: 24 organizaciones, 1.440 vehículos y 10.000 grabaciones.
-
-Herramientas: `node --test`, Playwright para la PWA, `k6` para carga y pruebas
-de integración contra una instancia OpenFusionAPI de QA.
-
----
-
-## 15. Decisiones pendientes
-
-No bloquean la Fase 1, pero sí la Fase 5:
-
-1. Precios y límites definitivos de cada plan.
-2. ¿Los planes se cobran por organización (propuesta) o por ubicación?
-3. Proveedor de pago: Stripe, Payphone, Kushki, Datafast u otro.
-4. Política de prueba: 14 días, 30 días o plan Free permanente.
-5. Dominio definitivo del SaaS y del correo.
-6. ¿Se ofrece correo transaccional propio o se deja Gmail al inicio?
-7. ¿La PWA personal tendrá cuenta opcional o el emparejamiento usa solo el
-   código del taller?
-
-Mientras se deciden, el esquema y la enforcement se implementan con los valores
-provisionales de la sección 3.3.
+- Automatizar e2e Playwright contra el stack Docker.
+- Definir política de compresión/almacenamiento externo para grabaciones grandes (BLOB en DB hoy).
+- Decidir proveedor de pago productivo (Stripe fuera del sandbox actual; checkout devuelve `501 STRIPE_UNAVAILABLE`).
+- Medir latencia de `db-per-request` (pool max 2) y pasar a pool por proceso si hace falta.
+- Confirmar política final de almacenamiento de foto/PDF de factura (BLOB DB vs objeto externo con metadatos).

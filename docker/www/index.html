@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OBD2 Garage · Gestión de talleres</title>
+    <meta name="description" content="Plataforma OBD2 Garage: API multitenant para talleres, PWA instalable y MCP para agentes de IA." />
+    <meta name="theme-color" content="#0f172a" />
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(1200px 600px at 20% 0%, #1e293b, #0f172a 60%);
+        color: #e2e8f0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main { width: min(880px, 92vw); padding: 3rem 0; }
+      h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0 0 0.5rem; }
+      p.lead { color: #94a3b8; font-size: 1.05rem; max-width: 60ch; }
+      .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 2rem; }
+      .card {
+        background: rgb(30 41 59 / 70%);
+        border: 1px solid rgb(148 163 184 / 20%);
+        border-radius: 1rem;
+        padding: 1.25rem;
+        text-decoration: none;
+        color: inherit;
+        transition: transform 120ms ease, border-color 120ms ease;
+      }
+      .card:hover { transform: translateY(-2px); border-color: rgb(148 163 184 / 45%); }
+      .card h2 { margin: 0 0 0.35rem; font-size: 1.1rem; }
+      .card p { margin: 0; color: #94a3b8; font-size: 0.9rem; }
+      .tag { display: inline-block; margin-top: 0.75rem; font-size: 0.75rem; color: #38bdf8; }
+      footer { margin-top: 2.5rem; color: #64748b; font-size: 0.8rem; }
+      code { background: rgb(15 23 42 / 80%); padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>OBD2 Garage</h1>
+      <p class="lead">
+        Backend multitenant para talleres: vehículos, libro de combustible y
+        mantenimiento, diagnóstico OBD2, recordatorios y facturación, sobre
+        OpenFusionAPI con MCP nativo para conectar agentes de IA.
+      </p>
+
+      <div class="grid">
+        <a class="card" href="/garage-admin/">
+          <h2>PWA del taller</h2>
+          <p>App instalable para el equipo: vehículos, libro, diagnóstico y modo offline.</p>
+          <span class="tag">/garage-admin/</span>
+        </a>
+        <a class="card" href="/openfusionapi/">
+          <h2>Consola de administración</h2>
+          <p>Endpoints, AppVars, tareas y auditoría de la plataforma.</p>
+          <span class="tag">/openfusionapi/</span>
+        </a>
+        <a class="card" href="/api/obd2-garage/health/prd">
+          <h2>Salud de la API</h2>
+          <p>Estado del servicio, versión desplegada y esquema de la base.</p>
+          <span class="tag">GET /api/obd2-garage/health/prd</span>
+        </a>
+      </div>
+
+      <footer>
+        API base <code>/api/obd2-garage/&lt;recurso&gt;/prd</code> · MCP en
+        <code>POST /api/obd2-garage/mcp/server/prd</code>
+      </footer>
+    </main>
+  </body>
+</html>

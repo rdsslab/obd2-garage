@@ -10,12 +10,17 @@
  *
  * All paths are relative, so it works at any sub-path (e.g. GitHub Pages
  * https://<user>.github.io/<repo>/).
+ *
+ * `--demo` builds a local-only variant: the entry becomes main-demo.js, the
+ * SimTransport (real captures of the vehicle) is copied in and a banner warns
+ * that the data is simulated. Never publish a --demo build.
  */
 import { cp, mkdir, readFile, readdir, rm, writeFile, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const demo = process.argv.includes('--demo');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const dist = path.join(here, 'dist');
@@ -26,17 +31,32 @@ const UI = path.join(root, 'packages/ui');
 // el nombre del repo, solo hay que ajustarla aquí.
 const SITE_URL = 'https://rdsslab.github.io/obd2-garage/';
 
+// Analítica agregada y sin cookies (Umami autoalojado), para medir el embudo
+// sin romper el posicionamiento local-first. Si se dejan vacías, la PWA no
+// carga ningún script de analítica. Para activar (plan de negocio, T1):
+// rellenar la URL pública del script de Umami (HTTPS obligatorio) y el id del
+// sitio que da el panel, y republicar.
+const ANALYTICS_SCRIPT = '';     // p. ej. 'https://m.mi-dominio/script.js'
+const ANALYTICS_WEBSITE_ID = ''; // p. ej. '0f1e...-uuid-de-umami'
+
+// Cloudflare Web Analytics (alternativa sin servidor): mide visitas,
+// referencias, dispositivos y Web Vitals, pero NO eventos propios, así que
+// no sirve para medir instalaciones ni conexiones. Vacío = desactivado.
+// Activación: crear el sitio en Cloudflare Web Analytics y pegar su token.
+const CF_BEACON_TOKEN = '';      // p. ej. 'a1b2c3...'
+
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 
 // 1. Shared UI, core and the Web Serial transport
 await cp(path.join(UI, 'src'), path.join(dist, 'src'), {
     recursive: true,
-    filter: (src) => !/(main-esp32|esp32-client|esp32-transport)\.js$/.test(src),   // ESP32 firmware only
+    filter: (src) => !/(main-esp32|esp32-client|esp32-transport)\.js$/.test(src)   // ESP32 firmware only
+        && !(demo === false && /main-demo\.js$/.test(src)),                          // local demo only
 });
 await cp(path.join(root, 'packages/core/src'), path.join(dist, 'vendor/core'), {
     recursive: true,
-    filter: (src) => !src.endsWith('sim-transport.js'),     // test/demo only
+    filter: (src) => demo || !src.endsWith('sim-transport.js'),     // test/demo only
 });
 await cp(path.join(root, 'packages/web-serial/src'), path.join(dist, 'vendor/web-serial'), { recursive: true });
 await cp(path.join(here, 'public'), dist, { recursive: true });
@@ -51,9 +71,19 @@ const importMap = {
 let html = await readFile(path.join(UI, 'index.html'), 'utf8');
 const entryRe = /\s*<!-- obdii:entry:start[^>]*-->[\s\S]*?<!-- obdii:entry:end -->/;
 if (!entryRe.test(html)) throw new Error('Entry marker not found in packages/ui/index.html');
+const entry = demo ? 'src/main-demo.js' : 'src/main-direct.js';
 html = html.replace(entryRe, `
   <script type="importmap">${JSON.stringify(importMap)}</script>
-  <script type="module" src="src/main-direct.js"></script>`);
+  <script type="module" src="${entry}"></script>`);
+// Build local de demostración: aviso fijo arriba, los datos son simulados.
+if (demo) {
+    html = html.replace('<body>', `<body>
+  <div id="demoBanner">MODO DEMOSTRACIÓN · datos simulados (respuestas reales de tu ECU capturadas) · esta versión es local y no se publica</div>
+  <style>
+    #demoBanner { background: repeating-linear-gradient(45deg, #b45309, #b45309 12px, #d97706 12px, #d97706 24px);
+      color: #fff; font: 700 12px/1.4 system-ui, sans-serif; text-align: center; padding: 6px 10px; }
+  </style>`);
+}
 html = html.replace('<link rel="icon" href="src/icon.svg" type="image/svg+xml">', [
     '<link rel="icon" href="icons/icon.svg" type="image/svg+xml">',
     '  <link rel="apple-touch-icon" href="icons/icon-any-192.png">',
@@ -93,6 +123,13 @@ const jsonLd = {
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 html = html.replace('</head>', `  <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>\n</head>`);
+if (ANALYTICS_SCRIPT && ANALYTICS_WEBSITE_ID) {
+    html = html.replace('</head>',
+        `  <script defer src="${ANALYTICS_SCRIPT}" data-website-id="${ANALYTICS_WEBSITE_ID}"></script>\n</head>`);
+}
+if (CF_BEACON_TOKEN) {
+    html = html.replace('</head>', `  <script defer src="https://static.cloudflareinsights.com/static-injections/beacon.min.js" data-cf-beacon='{"token": "${CF_BEACON_TOKEN}"}'></script>\n</head>`);
+}
 await writeFile(path.join(dist, 'index.html'), html);
 
 // 3. Offline cache: list every file and version the cache by content hash

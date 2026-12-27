@@ -10,6 +10,8 @@ dtc_report_*.html
 dtc_*.json
 dtc_*.log
 apps/pwa/dist/
+apps/garage-admin/build/
+apps/garage-admin/.svelte-kit/
 apps/obd2-garage/dist/
 # Documentos privados de negocio (planes, marketing, ventas): nunca se comitean
 private/
@@ -39,3 +41,6 @@ data/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated build output
+apps/obd2-garage/dist/

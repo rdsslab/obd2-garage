@@ -31,15 +31,33 @@ const save = (value) => {
 /** URL de la API del taller, sin barra final y con la base de la API. */
 const apiBase = (server) => `${String(server || '').trim().replace(/\/+$/, '')}/api/obd2-garage`;
 
+/**
+ * Rutas del contrato OpenFusionAPI: cada operación es un recurso estático con
+ * sufijo de entorno (`/prd`) y siempre POST para escrituras.
+ */
+export const RESOURCE = Object.freeze({
+    me: '/links/me',
+    accept: '/links/accept',
+    revoke: '/vehicle-links/delete',
+    recordingCreate: '/recordings/create',
+    recordingChunk: '/recordings/chunks',
+    anomaly: '/anomalies/create',
+    dtc: '/dtc-events/create',
+});
+
 /** Cliente HTTP del taller (lo reutiliza la cola de subida). */
 export async function shopApi(server, token, path, { method = 'GET', body } = {}) {
     const headers = {};
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (token) headers.authorization = `Bearer ${token}`;
+    // Las escrituras son POST en el contrato; el id (si lo hay) viaja en el cuerpo.
+    const write = method !== 'GET';
+    const url = `${apiBase(server)}${path}/prd`;
     let res;
     try {
-        res = await fetch(`${apiBase(server)}${path}`, {
-            method, headers, body: body !== undefined ? JSON.stringify(body) : undefined,
+        res = await fetch(url, {
+            method: write ? 'POST' : method, headers,
+            body: body !== undefined ? JSON.stringify(body) : undefined,
         });
     } catch {
         throw new Error(t('shop.errNetwork'));
@@ -98,7 +116,7 @@ export function startShopLink({ toast = () => {} } = {}) {
         if (!state || checking) return;
         checking = true;
         try {
-            const me = await shopApi(state.server, state.token, '/link/me');
+            const me = await shopApi(state.server, state.token, RESOURCE.me);
             state = { ...state, link: me.link, vehicle: me.vehicle, org: me.org, error: false };
             save(state);
         } catch (err) {
@@ -114,7 +132,9 @@ export function startShopLink({ toast = () => {} } = {}) {
         if (!state) return;
         if (!confirm(t('shop.revokeConfirm'))) return;
         try {
-            await shopApi(state.server, state.token, `/vehicle-links/${state.link.id}`, { method: 'DELETE' });
+            await shopApi(state.server, state.token, RESOURCE.revoke, {
+                method: 'POST', body: { id: state.link.id },
+            });
         } catch { /* aunque falle la red, se desvincula en local */ }
         state = null;
         save(null);
@@ -162,8 +182,9 @@ export function startShopLink({ toast = () => {} } = {}) {
             const btn = form.querySelector('button[type=submit]');
             btn.disabled = true;
             try {
-                const res = await shopApi(server, null, '/vehicle-links/accept', {
-                    method: 'POST', body: { code, permissions },
+                const res = await shopApi(server, null, RESOURCE.accept, {
+                    method: 'POST',
+                    body: { code, deviceId: globalThis.crypto?.randomUUID?.() ?? String(Date.now()), permissions },
                 });
                 state = {
                     server, token: res.token, link: res.link,

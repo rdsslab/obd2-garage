@@ -1,16 +1,19 @@
 {
   "name": "OBD2 Garage Workshop",
-  "description": "SaaS multitenant para talleres: diagnóstico OBD2, mantenimiento, facturación, notificaciones",
+  "description": "SaaS multitenant para talleres sobre OpenFusionAPI: diagnóstico OBD2, libro, facturación, notificaciones y MCP para agentes de IA",
   "repository": "https://github.com/rdsslab/obd2-garage",
-  "logo": "https://raw.githubusercontent.com/rdsslab/obd2-garage/main/apps/shop-server/public/icon.svg",
-  "keywords": ["obd2", "diagnostics", "workshop", "saas", "multitenant"],
-  "image": "heroku/nodejs",
+  "logo": "https://raw.githubusercontent.com/rdsslab/obd2-garage/main/apps/garage-admin/static/icons/icon-any-512.png",
+  "keywords": ["obd2", "diagnostics", "workshop", "saas", "multitenant", "openfusionapi", "mcp"],
+  "website": "https://github.com/rdsslab/obd2-garage",
   "stack": "container",
-  "buildpacks": [],
   "addons": [
     {
       "plan": "heroku-postgresql:essential-0",
       "as": "DATABASE"
+    },
+    {
+      "plan": "heroku-postgresql:essential-0",
+      "as": "GARAGE_DATABASE"
     }
   ],
   "env": {
@@ -19,88 +22,118 @@
       "value": "production",
       "required": true
     },
-    "JWT_KEY": {
-      "description": "Clave secreta para firmar JWT (≥ 16 caracteres). Se genera una al azar si no se define.",
-      "required": false,
-      "generator": "secret"
+    "PUBLIC_API_SERVER_HOST": {
+      "description": "URL pública del runtime (la usa la GUI admin y el MCP)",
+      "value": "https://${HEROKU_APP_NAME}.herokuapp.com",
+      "required": true
     },
-    "ALLOW_REGISTRATION": {
-      "description": "Permitir registro de nuevos talleres",
+    "JWT_KEY": {
+      "description": "Clave de firma de la plataforma OpenFusionAPI (≥ 16 caracteres)",
+      "generator": "secret",
+      "required": true
+    },
+    "OFAPI_ADMIN_USER": {
+      "description": "Usuario admin sembrado para el aprovisionamiento automático",
+      "value": "admin",
+      "required": true
+    },
+    "OFAPI_ADMIN_PASSWORD": {
+      "description": "Contraseña del admin sembrado (cámbiala al entrar)",
+      "generator": "secret",
+      "required": true
+    },
+    "OFAPI_SEED_ACCOUNTS": {
+      "description": "Cuentas sembradas: admin (solo una) o all",
+      "value": "admin",
+      "required": true
+    },
+    "GARAGE_DB_URL": {
+      "description": "Cadena de conexión PostgreSQL EXCLUSIVA del taller (addon GARAGE_DATABASE)",
+      "required": true
+    },
+    "GARAGE_JWT_KEY": {
+      "description": "Clave HS256 con la que Garage firma sus tokens de sesión",
+      "generator": "secret",
+      "required": true
+    },
+    "GARAGE_JOB_TOKEN": {
+      "description": "Token que protege db/init, el seed demo y las tareas programadas",
+      "generator": "secret",
+      "required": true
+    },
+    "GARAGE_JWT_TTL": {
+      "description": "Duración del token de sesión en segundos",
+      "value": "43200",
+      "required": false
+    },
+    "GARAGE_BUILD": {
+      "description": "Versión visible del backend/PWA de taller",
+      "value": "1.0.0",
+      "required": false
+    },
+    "GARAGE_ALLOW_REGISTRATION": {
+      "description": "Permitir el registro público de talleres (true|false)",
       "value": "false",
       "required": true
     },
-    "CORS_ORIGINS": {
-      "description": "Orígenes CORS permitidos (separados por comas)",
+    "GARAGE_CORS_ORIGINS": {
+      "description": "Orígenes CORS adicionales separados por comas",
       "value": "https://${HEROKU_APP_NAME}.herokuapp.com",
-      "required": true
-    },
-    "APP_BASE_URL": {
-      "description": "URL base pública de la app (para enlaces en correos)",
-      "value": "https://${HEROKU_APP_NAME}.herokuapp.com",
-      "required": true
-    },
-    "MAX_BODY_BYTES": {
-      "description": "Límite de cuerpo HTTP (8 MB para fotos en base64)",
-      "value": "8388608",
-      "required": true
-    },
-    "LOGIN_ATTEMPTS_PER_MINUTE": {
-      "description": "Intentos de login por minuto",
-      "value": "20",
-      "required": true
-    },
-    "PAIRING_ATTEMPTS_PER_MINUTE": {
-      "description": "Intentos de emparejamiento por minuto",
-      "value": "30",
-      "required": true
-    },
-    "PURGE_BATCH_SIZE": {
-      "description": "Tamaño de lote para purga",
-      "value": "1000",
-      "required": true
-    },
-    "SMTP_HOST": {
-      "description": "Servidor SMTP para notificaciones (opcional)",
       "required": false
     },
-    "SMTP_PORT": {
+    "GARAGE_SEED_DEMO": {
+      "description": "true: el release crea la organización demo con datos de prueba",
+      "value": "false",
+      "required": false
+    },
+    "GARAGE_APP_BASE_URL": {
+      "description": "URL pública de la app (enlaces en correos y checkout)",
+      "value": "https://${HEROKU_APP_NAME}.herokuapp.com",
+      "required": false
+    },
+    "GARAGE_PERSONAL_PWA_URL": {
+      "description": "URL de la PWA personal (GitHub Pages) para los enlaces de emparejamiento",
+      "required": false
+    },
+    "GARAGE_SMTP_HOST": {
+      "description": "SMTP global para notificaciones (opcional)",
+      "required": false
+    },
+    "GARAGE_SMTP_PORT": {
       "description": "Puerto SMTP",
       "value": "587",
       "required": false
     },
-    "SMTP_SECURE": {
-      "description": "Usar TLS implícito (465)",
+    "GARAGE_SMTP_SECURE": {
+      "description": "TLS implícito (465)",
       "value": "false",
       "required": false
     },
-    "SMTP_USER": {
+    "GARAGE_SMTP_USER": {
       "description": "Usuario SMTP",
       "required": false
     },
-    "SMTP_PASS": {
+    "GARAGE_SMTP_PASS": {
       "description": "Contraseña SMTP",
       "required": false
     },
-    "SMTP_FROM": {
-      "description": "Remitente emails",
+    "GARAGE_SMTP_FROM": {
+      "description": "Remitente de los correos",
       "required": false
     },
-    "STRIPE_SECRET_KEY": {
-      "description": "Clave secreta Stripe (opcional, para facturación automática)",
-      "required": false
-    },
-    "STRIPE_WEBHOOK_SECRET": {
-      "description": "Secreto webhook Stripe",
+    "MAX_FILE_SIZE_UPLOAD": {
+      "description": "Límite de carga de la plataforma en MB (adjuntos en base64)",
+      "value": "25",
       "required": false
     }
   },
   "formation": {
     "web": {
       "quantity": 1,
-      "size": "eco"
+      "size": "standard-1x"
     }
   },
   "scripts": {
-    "postdeploy": "echo 'Despliegue completado. Verifica /api/obd2-garage/health'"
+    "postdeploy": "echo 'Despliegue completado. Verifica /api/obd2-garage/health/prd y /garage-admin/'"
   }
 }

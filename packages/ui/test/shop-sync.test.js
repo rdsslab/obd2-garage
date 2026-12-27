@@ -60,11 +60,11 @@ test('dtc y anomalías se encolan y se suben con el permiso dtc', async () => {
     assert.equal(sent, 2);
     assert.equal(sync.pending().length, 0);
     assert.equal(calls.length, 2);
-    assert.equal(calls[0].url, 'http://shop.test/api/obd2-garage/dtc-events');
+    assert.equal(calls[0].url, 'http://shop.test/api/obd2-garage/dtc-events/create/prd');
     assert.equal(calls[0].body.readAt, '2026-03-01T10:00:00.000Z');
     assert.equal(calls[0].body.milStatus, 'on');
     assert.deepEqual(calls[0].body.codes, [{ code: 'P0300', status: 'present' }]);
-    assert.equal(calls[1].url, 'http://shop.test/api/obd2-garage/anomalies');
+    assert.equal(calls[1].url, 'http://shop.test/api/obd2-garage/anomalies/create/prd');
     assert.equal(calls[1].body.kind, 'coolant');
     assert.equal(calls[1].body.severity, 'critical');
     assert.deepEqual(calls[1].body.payload, { message: 'Temperatura alta', value: 108 });
@@ -105,7 +105,7 @@ test('grabaciones: crea la cabecera una vez y no reenvía bloques ya subidos', a
     globalThis.fetch = async (url, init = {}) => {
         const body = init.body ? JSON.parse(init.body) : null;
         calls.push({ url, body });
-        if (url.endsWith('/recordings')) return ok({ recording: { id: 'rec-1' } });
+        if (url.endsWith('/recordings/create/prd')) return ok({ recording: { id: 'rec-1' } });
         return ok({ chunk: { seq: body.seq }, inserted: true, chunkCount: body.seq + 1 });
     };
     link({ recordings: true, dtc: false });
@@ -124,7 +124,8 @@ test('grabaciones: crea la cabecera una vez y no reenvía bloques ya subidos', a
     assert.equal(calls.length, 2);
     assert.equal(calls[0].body.sampleRateMs, 1000);
     assert.equal(calls[0].body.startedAt, '2026-03-02T08:00:00.000Z');
-    assert.equal(calls[1].url, 'http://shop.test/api/obd2-garage/recordings/rec-1/chunks');
+    assert.equal(calls[1].url, 'http://shop.test/api/obd2-garage/recordings/chunks/prd');
+    assert.equal(calls[1].body.id, 'rec-1');
     assert.equal(calls[1].body.seq, 0);
     assert.equal(calls[1].body.sampleCount, 3);
     assert.equal(calls[1].body.data.split('\n').length, 3);

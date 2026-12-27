@@ -4,18 +4,21 @@
 .git
 .gitignore
 
-# Node
+# Node (el lockfile SÍ se necesita para `npm ci`)
 node_modules
-package-lock.json
 
-# Variables de entorno
+# Variables de entorno y secretos
 .env
 .env.*
+private/
 
-# Build outputs
+# Build outputs (se regeneran dentro de la imagen)
 apps/pwa/dist/
-*.log
-logs/
+apps/garage-admin/build/
+apps/garage-admin/.svelte-kit/
+apps/obd2-garage/dist/
+build/
+.svelte-kit/
 
 # Datos locales
 data/
@@ -23,34 +26,27 @@ data/
 *.sqlite3-*
 *.db
 
-# IDE
+# IDE / OS
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db
 
-# Documentación (opcional - quitar si se necesita en runtime)
+# Documentación y pruebas (no necesarias en runtime)
 docs/
 README.md
+**/*.test.js
+**/test/
+tests/
 
-# Tests
-*.test.js
-test/
-
-# Firmware
+# Firmware, herramientas y cachés
 firmware/
-
-# Herramientas
 tools/
-
-# Graphify
 graphify-out/
-
-# Cache
+logs/
+*.log
 .eslintcache
 .pnp
 .pnp.js
