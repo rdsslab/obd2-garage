@@ -1,7 +1,7 @@
 {
   "name": "@obdii/pwa",
   "version": "2.0.0",
-  "description": "AutoNexo personal OBD2 PWA: ELM327 Web Serial diagnostics, live data, DTCs, fuel log. Installable/local-first.",
+  "description": "OBD2Workshop personal OBD2 PWA: ELM327 Web Serial diagnostics, live data, DTCs, fuel log. Installable/local-first.",
   "type": "module",
   "private": true,
   "scripts": {

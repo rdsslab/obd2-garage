@@ -1,7 +1,7 @@
 {
   "name": "obdii-monorepo",
   "version": "2.0.0",
-  "description": "AutoNexo (OBD2 Garage): open-source self-hosted OBD2 workshop platform — diagnostics (ELM327/KWP2000), workshop management, offline PWAs, and MCP/API.",
+  "description": "OBD2Workshop (OBD2 Garage): open-source self-hosted OBD2 workshop platform — diagnostics (ELM327/KWP2000), workshop management, offline PWAs, and MCP/API.",
   "type": "module",
   "private": true,
   "workspaces": [

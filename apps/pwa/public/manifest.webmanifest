@@ -1,7 +1,7 @@
 {
-  "name": "AutoNexo OBD2",
-  "short_name": "AutoNexo",
-  "description": "AutoNexo (OBD2 Garage): diagnóstico OBD2/KWP2000 con ELM327 por Web Serial. Datos en vivo, DTC, reportes y bitácora. Instalable y local-first.",
+  "name": "OBD2Workshop OBD2",
+  "short_name": "OBD2Workshop",
+  "description": "OBD2Workshop (OBD2 Garage): diagnóstico OBD2/KWP2000 con ELM327 por Web Serial. Datos en vivo, DTC, reportes y bitácora. Instalable y local-first.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

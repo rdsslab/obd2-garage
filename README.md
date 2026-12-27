@@ -1,4 +1,4 @@
-# AutoNexo
+# OBD2Workshop
 
 **Open-source, self-hosted OBD2 workshop platform** — vehicle diagnostics, shop management, offline PWAs, and MCP/API for AI agents.
 
@@ -11,14 +11,14 @@
 [![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8)](https://rdsslab.github.io/obd2-garage/)
 
 <p align="center">
-  <img src="docs/images/landing.png" alt="AutoNexo landing" width="900">
+  <img src="docs/images/landing.png" alt="OBD2Workshop landing" width="900">
 </p>
 
-AutoNexo (repo: `obd2-garage`) combines two things that are usually separate: **real OBD2 diagnostics** (ELM327/KWP2000) and **workshop operations** (vehicles, customers, service book, costs, reminders, multi-user, audit). It runs as a self-hosted stack on OpenFusionAPI, with an installable workshop PWA, a personal diagnostic PWA, and a native MCP endpoint for agent/automation workflows.
+OBD2Workshop (repo: `obd2-garage`) combines two things that are usually separate: **real OBD2 diagnostics** (ELM327/KWP2000) and **workshop operations** (vehicles, customers, service book, costs, reminders, multi-user, audit). It runs as a self-hosted stack on OpenFusionAPI, with an installable workshop PWA, a personal diagnostic PWA, and a native MCP endpoint for agent/automation workflows.
 
 ## Why
 
-Workshops and fleets need more than a code reader: they need vehicle history, who did what, offline capture, and a way to automate. DIY OBD apps are great at live data but not at shop workflows; maintenance trackers are great at records but not at real diagnostics. AutoNexo is built to close that gap — **privacy-first, self-hosted, and extensible**.
+Workshops and fleets need more than a code reader: they need vehicle history, who did what, offline capture, and a way to automate. DIY OBD apps are great at live data but not at shop workflows; maintenance trackers are great at records but not at real diagnostics. OBD2Workshop is built to close that gap — **privacy-first, self-hosted, and extensible**.
 
 ## Who it’s for
 
@@ -76,7 +76,7 @@ Demo seed (idempotent): `demo@taller.local` / `Taller2026!` (set `GARAGE_SEED_DE
 
 ## Personal diagnostic PWA (no server)
 
-The personal PWA is the fastest way to try AutoNexo with a real ELM327 adapter:
+The personal PWA is the fastest way to try OBD2Workshop with a real ELM327 adapter:
 
 - **Use it now (installable):** https://rdsslab.github.io/obd2-garage/
 - Pair your ELM327 over Bluetooth/USB, open the app in **Chrome/Edge**, pick the adapter (Web Serial), and connect.

@@ -1,6 +1,6 @@
-# Contributing to AutoNexo
+# Contributing to OBD2Workshop
 
-Thanks for helping improve AutoNexo.
+Thanks for helping improve OBD2Workshop.
 
 ## Good ways to contribute
 
