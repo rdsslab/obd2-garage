@@ -1,7 +1,7 @@
 {
-  "name": "OBD2 Diagnóstico",
-  "short_name": "OBD2",
-  "description": "Diagnóstico OBD2 / KWP2000 con un ELM327 por Web Serial (Bluetooth emparejado o USB): códigos de error, tiempo real e identificación de la ECU.",
+  "name": "TorqueGarage OBD2",
+  "short_name": "TorqueGarage",
+  "description": "TorqueGarage (OBD2 Garage): diagnóstico OBD2/KWP2000 con ELM327 por Web Serial. Datos en vivo, DTC, reportes y bitácora. Instalable y local-first.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
@@ -9,12 +9,40 @@
   "orientation": "any",
   "background_color": "#0b1117",
   "theme_color": "#0f1720",
-  "categories": ["utilities", "productivity"],
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
   "icons": [
-    { "src": "icons/icon-any-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-any-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "icons/icon-any-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-any-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }

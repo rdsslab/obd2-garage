@@ -1,9 +1,20 @@
 {
-  "name": "OBD2 Garage Workshop",
-  "description": "SaaS multitenant para talleres sobre OpenFusionAPI: diagnóstico OBD2, libro, facturación, notificaciones y MCP para agentes de IA",
+  "name": "TorqueGarage",
+  "description": "Open-source self-hosted OBD2 workshop platform: diagnostics, service book, multi-tenant PWA, and MCP on OpenFusionAPI.",
   "repository": "https://github.com/rdsslab/obd2-garage",
   "logo": "https://raw.githubusercontent.com/rdsslab/obd2-garage/main/apps/garage-admin/static/icons/icon-any-512.png",
-  "keywords": ["obd2", "diagnostics", "workshop", "saas", "multitenant", "openfusionapi", "mcp"],
+  "keywords": [
+    "obd2",
+    "elm327",
+    "diagnostics",
+    "workshop",
+    "self-hosted",
+    "pwa",
+    "mcp",
+    "openfusionapi",
+    "multitenant",
+    "fleet"
+  ],
   "website": "https://github.com/rdsslab/obd2-garage",
   "stack": "container",
   "addons": [
@@ -68,7 +79,7 @@
     },
     "GARAGE_BUILD": {
       "description": "Versión visible del backend/PWA de taller",
-      "value": "1.0.0",
+      "value": "2.0.0",
       "required": false
     },
     "GARAGE_ALLOW_REGISTRATION": {

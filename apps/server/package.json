@@ -1,7 +1,7 @@
 {
   "name": "@obdii/server",
   "version": "1.0.0",
-  "description": "Local web server: connects to the ELM327 and serves the web UI to every device on the network",
+  "description": "TorqueGarage local server: connects to ELM327 and serves the diagnostic web UI on the LAN (simulation mode available).",
   "type": "module",
   "private": true,
   "main": "src/server.js",

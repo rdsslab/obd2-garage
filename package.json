@@ -1,7 +1,7 @@
 {
   "name": "obdii-monorepo",
   "version": "2.0.0",
-  "description": "ELM327 OBD2 / KWP2000 diagnostics: shared core plus terminal, web server, PWA and Android apps",
+  "description": "TorqueGarage (OBD2 Garage): open-source self-hosted OBD2 workshop platform — diagnostics (ELM327/KWP2000), workshop management, offline PWAs, and MCP/API.",
   "type": "module",
   "private": true,
   "workspaces": [
@@ -43,8 +43,26 @@
     "docker:reset": "docker compose down -v"
   },
   "author": "edwinspire",
-  "license": "ISC",
+  "license": "LGPL-3.0-or-later",
   "engines": {
     "node": ">=22.5"
-  }
+  },
+  "homepage": "https://github.com/rdsslab/obd2-garage#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rdsslab/obd2-garage.git"
+  },
+  "keywords": [
+    "obd2",
+    "elm327",
+    "kwp2000",
+    "vehicle-diagnostics",
+    "workshop",
+    "self-hosted",
+    "pwa",
+    "mcp",
+    "openfusionapi",
+    "fleet-maintenance",
+    "automotive"
+  ]
 }
