@@ -1,7 +1,7 @@
 {
-  "name": "TorqueGarage OBD2",
-  "short_name": "TorqueGarage",
-  "description": "TorqueGarage (OBD2 Garage): diagnóstico OBD2/KWP2000 con ELM327 por Web Serial. Datos en vivo, DTC, reportes y bitácora. Instalable y local-first.",
+  "name": "AutoNexo OBD2",
+  "short_name": "AutoNexo",
+  "description": "AutoNexo (OBD2 Garage): diagnóstico OBD2/KWP2000 con ELM327 por Web Serial. Datos en vivo, DTC, reportes y bitácora. Instalable y local-first.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

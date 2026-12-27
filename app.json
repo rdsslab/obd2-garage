@@ -1,5 +1,5 @@
 {
-  "name": "TorqueGarage",
+  "name": "AutoNexo",
   "description": "Open-source self-hosted OBD2 workshop platform: diagnostics, service book, multi-tenant PWA, and MCP on OpenFusionAPI.",
   "repository": "https://github.com/rdsslab/obd2-garage",
   "logo": "https://raw.githubusercontent.com/rdsslab/obd2-garage/main/apps/garage-admin/static/icons/icon-any-512.png",

@@ -1,7 +1,7 @@
 {
   "name": "@obdii/cli",
   "version": "1.0.0",
-  "description": "TorqueGarage CLI: ELM327 OBD2/KWP2000 diagnostics from the terminal.",
+  "description": "AutoNexo CLI: ELM327 OBD2/KWP2000 diagnostics from the terminal.",
   "type": "module",
   "private": true,
   "main": "index.js",

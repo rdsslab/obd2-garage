@@ -1,4 +1,4 @@
-# TorqueGarage
+# AutoNexo
 
 **Plataforma open-source y autoalojada para talleres OBD2** — diagnóstico vehicular, gestión de taller, PWAs offline y MCP/API para agentes de IA.
 
@@ -11,14 +11,14 @@
 [![PWA](https://img.shields.io/badge/PWA-instalable-5A0FC8)](https://rdsslab.github.io/obd2-garage/)
 
 <p align="center">
-  <img src="docs/images/landing.png" alt="TorqueGarage inicio" width="900">
+  <img src="docs/images/landing.png" alt="AutoNexo inicio" width="900">
 </p>
 
-TorqueGarage (repo: `obd2-garage`) une dos cosas que normalmente están separadas: **diagnóstico OBD2 real** (ELM327/KWP2000) y **operación de taller** (vehículos, clientes, libro de servicio, costos, recordatorios, multiusuario y auditoría). Se ejecuta como stack autoalojado sobre OpenFusionAPI, con una PWA de taller instalable, una PWA personal de diagnóstico y un endpoint MCP nativo para automatización/agentes.
+AutoNexo (repo: `obd2-garage`) une dos cosas que normalmente están separadas: **diagnóstico OBD2 real** (ELM327/KWP2000) y **operación de taller** (vehículos, clientes, libro de servicio, costos, recordatorios, multiusuario y auditoría). Se ejecuta como stack autoalojado sobre OpenFusionAPI, con una PWA de taller instalable, una PWA personal de diagnóstico y un endpoint MCP nativo para automatización/agentes.
 
 ## Por qué
 
-Los talleres y flotas necesitan más que un lector de códigos: necesitan historial del vehículo, trazabilidad, captura offline y forma de automatizar. Las apps OBD2 para aficionados son buenas en datos en vivo pero no en flujo de taller; los sistemas de mantenimiento son buenos en registros pero no en diagnóstico real. TorqueGarage cierra esa brecha: **privado, autoalojado y extensible**.
+Los talleres y flotas necesitan más que un lector de códigos: necesitan historial del vehículo, trazabilidad, captura offline y forma de automatizar. Las apps OBD2 para aficionados son buenas en datos en vivo pero no en flujo de taller; los sistemas de mantenimiento son buenos en registros pero no en diagnóstico real. AutoNexo cierra esa brecha: **privado, autoalojado y extensible**.
 
 ## Para quién
 
@@ -76,7 +76,7 @@ Seed demo (idempotente): `demo@taller.local` / `Taller2026!` (`GARAGE_SEED_DEMO=
 
 ## PWA personal de diagnóstico (sin servidor)
 
-Es la forma más rápida de probar TorqueGarage con un adaptador ELM327 real:
+Es la forma más rápida de probar AutoNexo con un adaptador ELM327 real:
 
 - **Úsala ahora (instalable):** https://rdsslab.github.io/obd2-garage/
 - Empareja el ELM327 por Bluetooth/USB, abre la app en **Chrome/Edge**, elige el adaptador (Web Serial) y conecta.

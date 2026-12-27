@@ -1,6 +1,6 @@
-# Contributing to TorqueGarage
+# Contributing to AutoNexo
 
-Thanks for helping improve TorqueGarage.
+Thanks for helping improve AutoNexo.
 
 ## Good ways to contribute
 
