@@ -85,7 +85,7 @@ The personal PWA is the fastest way to try OBD2Workshop with a real ELM327 adapt
   <img src="docs/images/pwa-live.png" alt="Live OBD2 sensors dashboard" width="900">
 </p>
 
-*Example: live sensor dashboard (RPM, speed, temperatures, fuel trim, etc.) — what you see once connected to your ELM327.*
+*Live sensor dashboard with real SIM2K-33 capture data (RPM, coolant temperature, battery voltage, throttle, MAP, O2 sensor, fuel trims, etc.).*
 
 Local build/serve:
 

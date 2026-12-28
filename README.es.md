@@ -82,10 +82,10 @@ Es la forma más rápida de probar OBD2Workshop con un adaptador ELM327 real:
 - Empareja el ELM327 por Bluetooth/USB, abre la app en **Chrome/Edge**, elige el adaptador (Web Serial) y conecta.
 
 <p align="center">
-  <img src="docs/images/pwa-live.png" alt="Panel de sensores OBD2 en vivo" width="900">
+  <img src="docs/images/pwa-live-es.png" alt="Panel de sensores OBD2 en vivo" width="900">
 </p>
 
-*Ejemplo: tablero de sensores en vivo (RPM, velocidad, temperaturas, corrección de combustible, etc.) — lo que ves al conectar tu ELM327.*
+*Tablero de sensores en tiempo real con datos de capturas reales del SIM2K-33 (RPM, temperatura de refrigerante, voltaje de batería, acelerador, MAP, sensor O2, corrección de mezcla, etc.).*
 
 Build/serve local:
 
