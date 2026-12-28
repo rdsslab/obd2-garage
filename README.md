@@ -81,6 +81,12 @@ The personal PWA is the fastest way to try OBD2Workshop with a real ELM327 adapt
 - **Use it now (installable):** https://rdsslab.github.io/obd2-garage/
 - Pair your ELM327 over Bluetooth/USB, open the app in **Chrome/Edge**, pick the adapter (Web Serial), and connect.
 
+<p align="center">
+  <img src="docs/images/pwa-live.png" alt="Live OBD2 sensors dashboard" width="900">
+</p>
+
+*Example: live sensor dashboard (RPM, speed, temperatures, fuel trim, etc.) — what you see once connected to your ELM327.*
+
 Local build/serve:
 
 ```bash

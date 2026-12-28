@@ -81,6 +81,12 @@ Es la forma más rápida de probar OBD2Workshop con un adaptador ELM327 real:
 - **Úsala ahora (instalable):** https://rdsslab.github.io/obd2-garage/
 - Empareja el ELM327 por Bluetooth/USB, abre la app en **Chrome/Edge**, elige el adaptador (Web Serial) y conecta.
 
+<p align="center">
+  <img src="docs/images/pwa-live.png" alt="Panel de sensores OBD2 en vivo" width="900">
+</p>
+
+*Ejemplo: tablero de sensores en vivo (RPM, velocidad, temperaturas, corrección de combustible, etc.) — lo que ves al conectar tu ELM327.*
+
 Build/serve local:
 
 ```bash
