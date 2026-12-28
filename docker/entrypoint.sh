@@ -1,9 +1,9 @@
 #!/bin/sh
 # Arranque del stack Garage:
-#   1. espera a que la plataforma responda;
-#   2. si GARAGE_BOOTSTRAP=1, regenera el backup de la app con las AppVars del
-#      entorno y lo restaura (idempotente) + db/init (+ seed demo opcional);
-#   3. exec del comando indicado (por defecto `node server/index.js`).
+#   1. lanza en segundo plano el bootstrap (espera a que la plataforma responda);
+#   2. exec del comando indicado de inmediato (por defecto `node server/index.js`);
+#   3. en segundo plano, si GARAGE_BOOTSTRAP=1, regenera el backup de la app con
+#      las AppVars del entorno y lo restaura (idempotente) + db/init (+ seed demo).
 set -eu
 
 : "${PORT:=3000}"
@@ -31,20 +31,27 @@ bootstrap() {
     node apps/obd2-garage/src/build.mjs --out /tmp/garage-dist
 
     log "restaurando la app y aplicando migraciones…"
+    SEED_FLAG=""
+    if [ "${GARAGE_SEED_DEMO:-false}" = "true" ]; then
+        SEED_FLAG="--seed"
+    fi
+
     node apps/obd2-garage/src/install.mjs \
         --base "$BASE_URL" \
         --backup /tmp/garage-dist/garage.app.json \
-        ${GARAGE_SEED_DEMO:+--seed}
+        $SEED_FLAG
 
     log "bootstrap completado"
 }
 
 if [ "${GARAGE_BOOTSTRAP:-0}" = "1" ]; then
-    if wait_for_api; then
-        bootstrap || log "AVISO: el bootstrap falló; revisa los logs de arriba"
-    else
-        log "AVISO: la plataforma no respondió a tiempo; se omite el bootstrap"
-    fi
+    (
+        if wait_for_api; then
+            bootstrap || log "AVISO: el bootstrap falló; revisa los logs de arriba"
+        else
+            log "AVISO: la plataforma no respondió a tiempo; se omite el bootstrap"
+        fi
+    ) &
 fi
 
 exec "$@"
